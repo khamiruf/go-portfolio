@@ -1,25 +1,22 @@
 ---
 /**
- * Book cover with a title placeholder. If the image fails to load (e.g. no
- * OpenLibrary cover for the ISBN), the site script swaps in the placeholder.
+ * Book cover over a title board. The board is always there, so a cover that is
+ * slow, missing or broken shows the title instead of an empty box. Fills its
+ * parent, which sets the size.
  */
+import type { Cover } from '../lib/covers';
+
 export interface Props {
-  src: string | null;
+  cover: Cover | null;
   title: string;
-  imgClass?: string;
-  placeholderClass: string;
   eager?: boolean;
 }
 
-const { src, title, imgClass, placeholderClass, eager = false } = Astro.props;
+const { cover, title, eager = false } = Astro.props;
 ---
 
-{src ? (
-  <>
-    <img class={imgClass} src={src} alt="" width="180" height="270" data-cover
-         loading={eager ? 'eager' : 'lazy'} decoding="async" />
-    <div class={placeholderClass} hidden><span>{title}</span></div>
-  </>
-) : (
-  <div class={placeholderClass}><span>{title}</span></div>
+<span class="cover-board" aria-hidden="true">{title}</span>
+{cover && (
+  <img class="cover-img" src={cover.src} alt="" width={cover.width} height={cover.height}
+       loading={eager ? 'eager' : 'lazy'} decoding="async" />
 )}

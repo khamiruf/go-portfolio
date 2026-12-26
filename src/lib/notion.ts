@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { fileToImageAsset, fileToUrl } from 'notion-astro-loader';
 import sharp from 'sharp';
 
 export type BookEntry = CollectionEntry<'books'>;
@@ -60,21 +59,13 @@ export async function slugFor(entry: BookEntry | PostEntry): Promise<string> {
   return (await slugMap(entry.collection)).get(entry.id) ?? slugify(entry.data.properties.Name);
 }
 
-/** Root-relative URL of an entry's detail page. */
 export async function hrefFor(entry: BookEntry | PostEntry): Promise<string> {
   const section = entry.collection === 'books' ? 'readings' : entry.data.properties.Section;
   return `/${section}/${await slugFor(entry)}/`;
 }
 
-/** Render an integer 0–5 rating as filled/empty dots. */
-export function ratingDots(r: number | null | undefined): string {
-  if (!r) return '';
-  return '●'.repeat(r) + '○'.repeat(5 - r);
-}
-
 type NotionDate = { start: Date | string; end: Date | string | null; time_zone: string | null } | null;
 
-/** Pull the start date out of a transformed Notion date property. */
 export function dateStart(d: NotionDate): Date | null {
   if (!d || !d.start) return null;
   return d.start instanceof Date ? d.start : new Date(d.start);
@@ -111,6 +102,18 @@ export function isoDate(d: Date | null): string {
   return siteDate.format(d);
 }
 
+const longSiteDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Singapore',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+/** "9 Oct 2026" style. */
+export function longDate(d: Date | null): string {
+  return d ? longSiteDate.format(d) : '';
+}
+
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
 };
@@ -134,7 +137,7 @@ export function excerpt(html: string, max = 160): string {
   const text = decodeEntities(html.replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
-  return text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text;
+  return text.length > max ? `${text.slice(0, max - 1).replace(/[\s.,;:]+\S*$/, '')}…` : text;
 }
 
 const sizeCache = new Map<string, Promise<{ width: number; height: number } | null>>();
@@ -207,32 +210,40 @@ export function isbnOf(entry: BookEntry): string | null {
   return entry.data.properties.ISBN?.replace(/[^0-9Xx]/g, '').toUpperCase() || null;
 }
 
-/**
- * `default=false` makes OpenLibrary 404 when it has no cover, instead of
- * serving a 1×1 blank image — so the client-side fallback can show the title
- * placeholder rather than an empty box.
- */
-export function openLibraryCover(isbn: string, size: 'M' | 'L'): string {
-  return `https://covers.openlibrary.org/b/isbn/${isbn}-${size}.jpg?default=false`;
+/** Notes at least this long get a ribbon on the shelf. */
+const LONG_NOTE_WORDS = 130;
+
+export interface NoteInfo {
+  words: number;
+  minutes: number;
+  long: boolean;
+  excerpt: string;
+  /** Link text that says what the reader will find. */
+  label: string;
 }
 
-/**
- * Resolve a book cover URL. Prefer the stable OpenLibrary cover derived from the
- * ISBN; fall back to the Notion page cover (downloaded and
- * optimized through astro:assets); otherwise none.
- */
-export async function bookCover(entry: BookEntry, size: 'M' | 'L' = 'M'): Promise<string | null> {
-  const isbn = isbnOf(entry);
-  if (isbn) {
-    return openLibraryCover(isbn, size);
-  }
-  const cover = entry.data.cover;
-  if (cover) {
-    try {
-      return (await fileToImageAsset(cover)).src;
-    } catch {
-      return fileToUrl(cover) ?? null;
-    }
-  }
-  return null;
+export function noteInfo(entry: BookEntry): NoteInfo {
+  const html = entry.rendered?.html?.trim() ?? '';
+  const { words, minutes } = readingStats(html);
+  const long = words >= LONG_NOTE_WORDS;
+  return {
+    words,
+    minutes,
+    long,
+    // Callouts start with their icon; drop it.
+    excerpt: excerpt(html, 200).replace(/^(\p{Extended_Pictographic}\uFE0F?\s*)+/u, ''),
+    label: long ? `Read my notes · ${minutes} min` : words > 0 ? 'Read my short note' : 'Book details',
+  };
+}
+
+/** Finished or in-progress books have their own page; want-to-read ones don't. */
+export function hasPage(entry: BookEntry): boolean {
+  return ['read', 'reading'].includes(entry.data.properties.Status ?? '');
+}
+
+/** Sort comparator: most recently finished first, undated last. */
+export function byDateReadDesc(a: BookEntry, b: BookEntry): number {
+  const time = (e: BookEntry) => dateStart(e.data.properties['Date Read'])?.getTime() ?? -Infinity;
+  const [aTime, bTime] = [time(a), time(b)];
+  return aTime === bTime ? 0 : bTime > aTime ? 1 : -1;
 }

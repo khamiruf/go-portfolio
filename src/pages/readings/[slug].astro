@@ -3,25 +3,40 @@ import type { GetStaticPaths } from 'astro';
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BookCover from '../../components/BookCover.astro';
-import { bookCover, ratingDots, slugFor, dateStart, isoDate, readingStats, prepareHtml, excerpt } from '../../lib/notion';
+import BookCard from '../../components/BookCard.astro';
+import Rating from '../../components/Rating.astro';
+import { getCover } from '../../lib/covers';
+import {
+  slugFor, dateStart, isoDate, longDate, readingStats, prepareHtml, excerpt, noteInfo, hasPage, byDateReadDesc,
+} from '../../lib/notion';
 
 export const getStaticPaths = (async () => {
   const books = await getCollection('books');
-  // Only read/reading books get a detail page.
   return Promise.all(
     books
-      .filter((b) => ['read', 'reading'].includes(b.data.properties.Status ?? ''))
+      .filter(hasPage)
       .map(async (entry) => ({ params: { slug: await slugFor(entry) }, props: { entry } })),
   );
 }) satisfies GetStaticPaths;
 
 const { entry } = Astro.props;
 const p = entry.data.properties;
-const cover = await bookCover(entry);
+const cover = await getCover(entry);
+const slug = await slugFor(entry);
+const tags = p.Tags ?? [];
 const noteHtml = await prepareHtml(entry.rendered?.html?.trim() ?? '');
 const hasNote = noteHtml.length > 0;
 const { words, minutes } = readingStats(noteHtml);
-const dateRead = isoDate(dateStart(p['Date Read']));
+const dateRead = dateStart(p['Date Read']);
+const finished = p.Status === 'read';
+
+// Read next: books with proper notes, closest in tags, then most recent.
+const shared = (tagsOf: string[] | undefined) => (tagsOf ?? []).filter((t) => tags.includes(t)).length;
+const next = (await getCollection('books'))
+  .filter((b) => b.id !== entry.id && hasPage(b) && noteInfo(b).long)
+  .sort((a, b) => shared(b.data.properties.Tags) - shared(a.data.properties.Tags) || byDateReadDesc(a, b))
+  .slice(0, 3);
+const back = `/readings/?book=${slug}`;
 const description = hasNote
   ? excerpt(noteHtml)
   : `${p.Name}${p.Author ? ` by ${p.Author}` : ''} — reading notes.`;
@@ -29,21 +44,27 @@ const description = hasNote
 
 <BaseLayout title={p.Name} description={description} section="readings" type="article">
   <article class="book-page" data-pagefind-body data-pagefind-meta="section:readings">
-    <a href="/readings/" class="book-back" data-reveal data-pagefind-ignore>← Readings</a>
+    <a href={back} class="book-back" data-back={tags.join(',')} data-reveal data-pagefind-ignore>← Readings</a>
 
     <div class="book-page-header" data-reveal>
       <div class="book-page-cover-col" data-pagefind-ignore>
-        <BookCover src={cover} title={p.Name} eager
-                   imgClass="book-page-cover-img" placeholderClass="book-page-cover-placeholder" />
+        <div class="book-page-cover" style={cover ? `aspect-ratio:${cover.width}/${cover.height}` : undefined}>
+          <BookCover cover={cover} title={p.Name} eager />
+        </div>
       </div>
       <div class="book-page-meta">
-        {p.Rating ? <p class="book-page-rating" data-pagefind-ignore aria-label={`Rated ${p.Rating} out of 5`}>{ratingDots(p.Rating)}</p> : null}
+        {p.Rating ? <p class="book-page-rating" data-pagefind-ignore><Rating value={p.Rating} /></p> : null}
         <h1 class="book-page-title" data-pagefind-ignore>{p.Name}</h1>
         <p class="book-page-author" data-pagefind-meta="author" data-pagefind-ignore>{p.Author}</p>
         {p.Translator && <p class="book-page-translator" data-pagefind-ignore>trans. <span data-pagefind-meta="translator">{p.Translator}</span></p>}
         <div class="book-page-stats" data-pagefind-ignore>
-          {dateRead && <time datetime={dateRead} data-pagefind-meta="date">{dateRead}</time>}
-          {p.Progress ? <span>{p.Progress}% through</span> : null}
+          {dateRead && (
+            <span>
+              {finished && 'Finished '}
+              <time datetime={isoDate(dateRead)} data-pagefind-meta={`date:${isoDate(dateRead)}`}>{longDate(dateRead)}</time>
+            </span>
+          )}
+          {!finished && p.Progress ? <span>{p.Progress}% through</span> : null}
         </div>
         {p.Tags && p.Tags.length > 0 && (
           <div class="book-page-tags" data-pagefind-ignore data-pagefind-meta={`tags:${p.Tags.join(' ')}`}>
@@ -56,15 +77,38 @@ const description = hasNote
     {hasNote ? (
       <div class="book-page-review">
         <div class="review-header" data-reveal data-pagefind-ignore>
-          <p class="section-label">My notes</p>
+          <h2 class="section-label">My notes</h2>
           {words > 0 && <span class="review-stats">{words} words · ~{minutes} min read</span>}
         </div>
         <div class="book-page-review-text prose" id="post-body" set:html={noteHtml} />
       </div>
-    ) : p.Status === 'read' ? (
+    ) : (
       <div class="book-page-review">
-        <p class="muted" data-reveal data-pagefind-ignore>Nothing written down. Sometimes a book just sits with you.</p>
+        <p class="muted" data-reveal data-pagefind-ignore>{finished
+          ? 'Nothing written down. Sometimes a book just sits with you.'
+          : "Still reading. Notes when I'm done."}</p>
       </div>
-    ) : null}
+    )}
+
+    <nav class="book-next" aria-label="More books" data-pagefind-ignore>
+      {next.length > 0 && (
+        <>
+          <h2 class="section-label">Read next</h2>
+          <div class="book-grid">
+            {next.map((b) => <BookCard entry={b} variant="rating" />)}
+          </div>
+        </>
+      )}
+      <p class="more-link"><a href={back} data-back={tags.join(',')}>← Back to the shelf</a></p>
+    </nav>
   </article>
+
+  <script>
+    // Return to the filter the reader came from, if this book is in it.
+    const from = document.referrer ? new URL(document.referrer) : null;
+    const tag = from?.origin === location.origin && from.pathname === '/readings/' && from.searchParams.get('tag');
+    document.querySelectorAll<HTMLAnchorElement>('a[data-back]').forEach((a) => {
+      if (tag && a.dataset.back!.split(',').includes(tag)) a.search += `&tag=${encodeURIComponent(tag)}`;
+    });
+  </script>
 </BaseLayout>

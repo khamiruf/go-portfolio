@@ -6,7 +6,7 @@
   --bg: #F7F6F1;
   --bg-raised: #F0EFE9;
   --fg: #111111;
-  --fg-muted: #6F6F6A;
+  --fg-muted: #696964;
   --border: #D8D6CF;
   --accent: #111111;
 
@@ -70,7 +70,6 @@ html[data-section="learnings"] { --section-accent: var(--yellow); }
 html[data-section="travel"] { --section-accent: var(--blue); }
 html[data-section="home"] { --section-accent: var(--pink); }
 
-/* ── Reset ── */
 *,
 *::before,
 *::after {
@@ -79,7 +78,6 @@ html[data-section="home"] { --section-accent: var(--pink); }
   padding: 0;
 }
 
-/* ── Focus ── */
 /* Author styles like `display: flex` would otherwise override the attribute. */
 [hidden] {
   display: none !important;
@@ -95,7 +93,6 @@ html[data-section="home"] { --section-accent: var(--pink); }
   outline: none;
 }
 
-/* ── Skip link ── */
 .skip-link {
   position: absolute;
   top: -100%;
@@ -115,7 +112,6 @@ html[data-section="home"] { --section-accent: var(--pink); }
   top: var(--space-sm);
 }
 
-/* ── Base ── */
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -135,7 +131,6 @@ body {
     color var(--dur-slow) var(--ease-out-quart);
 }
 
-/* ── Layout shells ── */
 .site-header,
 main,
 .site-footer {
@@ -143,7 +138,6 @@ main,
   margin: 0 auto;
 }
 
-/* ── Site header ── */
 .site-header {
   display: flex;
   align-items: center;
@@ -224,7 +218,6 @@ main,
   color: var(--fg);
 }
 
-/* ── Hamburger button ── */
 .hamburger {
   display: none;
   flex-direction: column;
@@ -275,7 +268,6 @@ main,
   transform: translateY(-6.5px) rotate(-45deg);
 }
 
-/* ── Header icon buttons (search, theme toggle) ── */
 .search-link,
 .theme-toggle {
   display: flex;
@@ -307,13 +299,11 @@ main,
   color: var(--fg);
 }
 
-/* ── Main ── */
 main {
   padding: var(--space-4xl) 0;
   min-height: 60vh;
 }
 
-/* ── Site footer ── */
 .site-footer {
   display: flex;
   align-items: baseline;
@@ -334,11 +324,10 @@ main {
 }
 
 .footer-mark {
-  color: var(--border);
+  color: var(--fg-muted);
   letter-spacing: 0.08em;
 }
 
-/* ── Eyebrow / technical label ── */
 .eyebrow {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -353,7 +342,6 @@ main {
   color: var(--border);
 }
 
-/* ── Homepage hero ── */
 .hero {
   margin-bottom: var(--space-4xl);
   padding-bottom: var(--space-3xl);
@@ -388,6 +376,7 @@ main {
   color: var(--fg-muted);
   max-width: var(--max-w-prose);
   line-height: 1.6;
+  text-wrap: pretty;
 }
 
 .intro-body a {
@@ -402,7 +391,6 @@ main {
   text-decoration-color: var(--section-accent);
 }
 
-/* ── Index panel (hero spec sheet) ── */
 .index-panel {
   border: 1px solid var(--border);
   background: var(--bg-raised);
@@ -468,7 +456,6 @@ main {
   color: var(--fg-muted);
 }
 
-/* ── Section label ── */
 .section-label {
   display: flex;
   align-items: baseline;
@@ -499,19 +486,16 @@ main {
   margin-left: auto;
 }
 
-/* ── Currently reading ── */
 .currently-reading {
   container-type: inline-size;
 }
 
-/* ── Book grid ── */
 .book-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 160px));
   gap: var(--space-xl) var(--space-lg);
 }
 
-/* ── Book card (link) ── */
 .book-card {
   display: flex;
   flex-direction: column;
@@ -550,28 +534,32 @@ main {
   background: var(--bg-raised);
 }
 
-.book-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+/* A title board under every cover, so a slow or missing image isn't a blank. */
+.book-cover,
+.book-page-cover {
+  position: relative;
 }
 
-.cover-placeholder {
-  width: 100%;
-  height: 100%;
+.cover-board {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--space-sm);
-}
-
-.cover-placeholder span {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--fg-muted);
   text-align: center;
   line-height: 1.4;
+}
+
+.cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .book-info {
@@ -601,10 +589,32 @@ main {
 
 .book-rating {
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--fg);
-  letter-spacing: 0.1em;
   margin-top: 2px;
+}
+
+/* Rating: filled dots clipped to --rating fifths, over a row of empty ones. */
+.dots {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-mono);
+  line-height: 1.4;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.dots::before {
+  content: '○○○○○';
+}
+
+.dots::after {
+  content: '●●●●●';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--rating) * 20%);
+  overflow: hidden;
 }
 
 .book-date {
@@ -612,6 +622,12 @@ main {
   font-size: var(--text-xs);
   color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.book-note {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--fg);
 }
 
 .progress-bar {
@@ -633,7 +649,6 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Books page ── */
 .books-section {
   margin-bottom: var(--space-4xl);
   container-type: inline-size;
@@ -673,7 +688,6 @@ main {
   flex-shrink: 0;
 }
 
-/* ── Page heading ── */
 .page-heading-row {
   display: flex;
   align-items: baseline;
@@ -714,7 +728,17 @@ main {
   white-space: nowrap;
 }
 
-/* ── Post list ── */
+/* Keep the shelf's link, and the start of a book's notes, on the first screen. */
+html[data-books-view] main,
+main:has(.book-page) {
+  padding-top: var(--space-xl);
+}
+
+.page-heading-compact {
+  margin-bottom: var(--space-md);
+  padding-bottom: var(--space-md);
+}
+
 .post-list {
   list-style: none;
 }
@@ -784,7 +808,6 @@ main {
   font-size: var(--text-sm);
 }
 
-/* ── Article / prose ── */
 article:not(.book-page) {
   max-width: var(--max-w-prose);
   margin-inline: auto;
@@ -931,7 +954,6 @@ article:not(.book-page) {
   margin: var(--space-2xl) 0;
 }
 
-/* ── Book detail page ── */
 .book-back {
   display: inline-flex;
   align-items: center;
@@ -942,7 +964,7 @@ article:not(.book-page) {
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  margin-bottom: var(--space-3xl);
+  margin-bottom: var(--space-xl);
   transition: color var(--dur-fast) var(--ease-out-quart);
 }
 
@@ -955,36 +977,16 @@ article:not(.book-page) {
   grid-template-columns: min(160px, 38%) 1fr;
   gap: var(--space-3xl);
   align-items: start;
-  margin-bottom: var(--space-3xl);
-  padding-bottom: var(--space-3xl);
+  margin-bottom: var(--space-xl);
+  padding-bottom: var(--space-xl);
   border-bottom: 1px solid var(--border);
 }
 
-.book-page-cover-img {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-  border: 1px solid var(--border);
-  display: block;
-}
-
-.book-page-cover-placeholder {
+.book-page-cover {
   width: 100%;
   aspect-ratio: 2 / 3;
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-md);
-}
-
-.book-page-cover-placeholder span {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  text-align: center;
-  line-height: 1.4;
 }
 
 .book-page-meta {
@@ -996,9 +998,8 @@ article:not(.book-page) {
 
 .book-page-rating {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: var(--fg);
-  letter-spacing: 0.12em;
   margin-bottom: var(--space-xs);
 }
 
@@ -1038,7 +1039,8 @@ article:not(.book-page) {
 }
 
 .book-page-review {
-  max-width: var(--max-w-prose);
+  /* About 75 characters a line. */
+  max-width: 56ch;
 }
 
 .review-header {
@@ -1101,7 +1103,25 @@ article:not(.book-page) {
   font-style: italic;
 }
 
-/* ── Reading progress bar ── */
+.book-next {
+  margin-top: var(--space-4xl);
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--border);
+}
+
+.more-link {
+  margin-top: var(--space-lg);
+}
+
+.more-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  text-underline-offset: 3px;
+}
+
 #read-progress {
   position: fixed;
   bottom: 0;
@@ -1116,7 +1136,6 @@ article:not(.book-page) {
   pointer-events: none;
 }
 
-/* ── Back to top ── */
 .back-to-top {
   position: fixed;
   bottom: var(--space-xl);
@@ -1155,7 +1174,6 @@ article:not(.book-page) {
   border-color: var(--fg);
 }
 
-/* ── Scroll reveal ── */
 @media (prefers-reduced-motion: no-preference) {
   .reveal {
     opacity: 0;
@@ -1171,7 +1189,6 @@ article:not(.book-page) {
   }
 }
 
-/* ── Container queries for book grid ── */
 @container (max-width: 480px) {
   .book-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -1184,7 +1201,6 @@ article:not(.book-page) {
   }
 }
 
-/* ── Responsive ── */
 @media (max-width: 600px) {
   .site-header {
     flex-wrap: wrap;
@@ -1192,12 +1208,10 @@ article:not(.book-page) {
     align-items: center;
   }
 
-  /* hamburger replaces inline nav */
   .hamburger {
     display: flex;
   }
 
-  /* nav drops below the header row */
   #primary-nav {
     order: 10;
     flex: 0 0 100%;
@@ -1295,7 +1309,7 @@ article:not(.book-page) {
   }
 
   .book-back {
-    margin-bottom: var(--space-2xl);
+    margin-bottom: var(--space-md);
   }
 
   .want-list li {
@@ -1323,7 +1337,7 @@ article:not(.book-page) {
   }
 }
 
-/* ── Theme toggle icon follows the theme without JS ── */
+/* Theme toggle icon follows the theme without JS. */
 .theme-icon-sun,
 [data-theme="dark"] .theme-icon-moon {
   display: none;
@@ -1333,12 +1347,10 @@ article:not(.book-page) {
   display: block;
 }
 
-/* ── Home: latest posts ── */
 .latest {
   margin-top: var(--space-3xl);
 }
 
-/* ── Print ── */
 @media print {
   .reveal {
     opacity: 1 !important;
@@ -1364,7 +1376,6 @@ article:not(.book-page) {
   border: 1px solid var(--border);
 }
 
-/* tag filters */
 .tag-filters {
   display: flex;
   align-items: center;
@@ -1372,14 +1383,13 @@ article:not(.book-page) {
   min-width: 0;
 }
 
-/* Readings: filter + shelf/grid switch */
 .books-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  margin-bottom: var(--space-xl);
+  margin-bottom: var(--space-md);
 }
 
 /* The switch needs JS, which sets data-books-view. */
@@ -1389,6 +1399,18 @@ html:not([data-books-view]) .view-switch {
 
 .view-switch {
   display: flex;
+}
+
+.tag-clear {
+  min-height: 36px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .view-switch button {
@@ -1440,6 +1462,7 @@ html:not([data-books-view]) .view-switch {
 
 .tag-select {
   min-width: 0;
+  min-height: 36px;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--fg);
@@ -1477,11 +1500,42 @@ html:not([data-books-view]) .view-switch {
 @media (max-width: 600px) {
   .tag-select {
     font-size: 16px;
-    padding-block: var(--space-sm);
+    padding-block: var(--space-xs);
+  }
+
+  /* Filter and view switch share one row. */
+  .books-controls {
+    flex-wrap: nowrap;
+    gap: var(--space-sm);
+  }
+
+  .tag-filters {
+    flex: 1;
+    gap: var(--space-sm);
+  }
+
+  .tag-select {
+    flex: 1;
+  }
+
+  .tag-filter-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .view-switch {
+    flex: none;
+  }
+
+  .page-heading-compact {
+    flex-direction: row;
+    align-items: baseline;
   }
 }
 
-/* ── Search ── */
 .search-form {
   margin-bottom: var(--space-lg);
 }
@@ -1550,7 +1604,6 @@ html:not([data-books-view]) .view-switch {
   border-radius: var(--radius);
 }
 
-/* ── Book detail tags ── */
 .book-page-tags {
   display: flex;
   flex-wrap: wrap;
@@ -1570,7 +1623,6 @@ html:not([data-books-view]) .view-switch {
   color: var(--fg);
 }
 
-/* ── Footer nav ── */
 .footer-nav {
   display: flex;
   gap: var(--space-lg);
@@ -1590,7 +1642,6 @@ html:not([data-books-view]) .view-switch {
   color: var(--fg);
 }
 
-/* ── Figure / figcaption ── */
 .prose figure {
   margin: var(--space-xl) 0;
 }
@@ -1608,7 +1659,6 @@ html:not([data-books-view]) .view-switch {
   margin-top: var(--space-xs);
 }
 
-/* ── Prose image sizing (applies to both <img> and <figure>) ── */
 .prose .img-sm {
   max-width: 340px;
 }
@@ -1621,7 +1671,6 @@ html:not([data-books-view]) .view-switch {
   max-width: 800px;
 }
 
-/* ── Timeline ── */
 .timeline {
   position: relative;
   margin: var(--space-2xl) 0;

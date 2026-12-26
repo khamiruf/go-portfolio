@@ -3,16 +3,9 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BookCard from '../../components/BookCard.astro';
 import BookShelf from '../../components/BookShelf.astro';
-import { dateStart, isoDate, type BookEntry } from '../../lib/notion';
+import { byDateReadDesc, dateStart, isoDate, type BookEntry } from '../../lib/notion';
 
-// The Notion loader's content-layer cache can leave previously-synced entries
-// in stale positions (it only repositions pages whose last_edited_time
-// changed), so re-sort here rather than trusting collection order.
-const books = (await getCollection('books')).sort((a, b) => {
-  const aDate = dateStart(a.data.properties['Date Read'])?.getTime() ?? -Infinity;
-  const bDate = dateStart(b.data.properties['Date Read'])?.getTime() ?? -Infinity;
-  return bDate - aDate;
-});
+const books = (await getCollection('books')).sort(byDateReadDesc);
 const byStatus = (s: string) => books.filter((b) => b.data.properties.Status === s);
 const reading = byStatus('reading');
 const read = byStatus('read');
@@ -34,7 +27,15 @@ for (const b of books) {
     counts.set(tag, (counts.get(tag) ?? 0) + 1);
   }
 }
+// Tags worth browsing first; most of the rest match a single book.
 const tags = [...counts.keys()].sort();
+const common = tags.filter((t) => counts.get(t)! >= 3);
+const tagGroups = [
+  { label: 'Common', tags: common },
+  { label: 'More', tags: tags.filter((t) => !common.includes(t)) },
+].filter((g) => g.tags.length > 0);
+const onShelf = reading.length + read.length;
+const total = `${onShelf} on the shelf${want.length > 0 ? ` · ${want.length} to read` : ''}`;
 ---
 
 <BaseLayout
@@ -42,9 +43,9 @@ const tags = [...counts.keys()].sort();
   description="Books I am reading, have read, and want to read — with notes."
   section="readings"
 >
-  <div class="page-heading-row">
-    <h1 class="page-heading">Books</h1>
-    <span class="page-heading-meta">{books.length} {books.length === 1 ? 'entry' : 'entries'}</span>
+  <div class="page-heading-row page-heading-compact">
+    <h1 class="page-heading">Readings</h1>
+    <span class="page-heading-meta" id="books-count" role="status">{total}</span>
   </div>
 
   <script is:inline>
@@ -62,8 +63,13 @@ const tags = [...counts.keys()].sort();
         <label class="tag-filter-label" for="tag-select">filter</label>
         <select id="tag-select" class="tag-select">
           <option value="all">all</option>
-          {tags.map((tag) => <option value={tag}>{tag} ({counts.get(tag)})</option>)}
+          {tagGroups.map((g) => (
+            <optgroup label={g.label}>
+              {g.tags.map((tag) => <option value={tag}>{tag} ({counts.get(tag)})</option>)}
+            </optgroup>
+          ))}
         </select>
+        <button type="button" class="tag-clear" id="tag-clear" hidden>clear</button>
       </div>
     )}
     <div class="view-switch" role="group" aria-label="View">
@@ -122,8 +128,16 @@ const tags = [...counts.keys()].sort();
         el.hidden = !all && !(el.dataset.tags ?? '').split(',').includes(tag);
       });
       document.querySelectorAll<HTMLElement>('.books-section').forEach((section) => {
-        section.hidden = !section.querySelector('.book-card:not([hidden]), .want-list li:not([hidden])');
+        const left = section.querySelectorAll('.book-card:not([hidden]), .want-list li:not([hidden])').length;
+        // An empty want-to-read list has its own message.
+        section.hidden = left === 0 && !(all && section.dataset.section === 'want');
+        section.querySelector('.section-count')!.textContent = String(left);
       });
+      const shown = (list: string) => document.querySelectorAll(`${list}:not([hidden])`).length;
+      const count = document.getElementById('books-count')!;
+      const toRead = shown('.want-list li');
+      count.textContent = `${shown('.book-card')} on the shelf${toRead > 0 ? ` · ${toRead} to read` : ''}`;
+      document.getElementById('tag-clear')!.hidden = all;
       document.dispatchEvent(new Event('books:filter'));
     }
 
@@ -137,11 +151,26 @@ const tags = [...counts.keys()].sort();
         history.replaceState(null, '', url);
       });
 
+      document.getElementById('tag-clear')!.addEventListener('click', () => {
+        sel.value = 'all';
+        sel.dispatchEvent(new Event('change'));
+        sel.focus();
+      });
+
       const initial = new URLSearchParams(location.search).get('tag');
       if (initial && [...sel.options].some((o) => o.value === initial)) applyFilter(initial);
+      else applyFilter('all');
     }
 
     const root = document.documentElement;
+    // Coming back from a book in grid view: bring its card into sight.
+    const from = new URLSearchParams(location.search).get('book');
+    if (from && root.dataset.booksView === 'grid') {
+      document
+        .querySelector(`.book-card[href="/readings/${CSS.escape(from)}/"]`)
+        ?.scrollIntoView({ block: 'center' });
+    }
+
     const switches = document.querySelectorAll<HTMLButtonElement>('.view-switch button');
     const markView = () =>
       switches.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === root.dataset.booksView)));

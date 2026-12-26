@@ -18,8 +18,7 @@ if (missing.length > 0) {
 }
 
 /**
- * Books collection — one Notion page per book. Page body = the reading note.
- * Covers are resolved at render time by `bookCover` (src/lib/notion.ts).
+ * One Notion page per book; the page body is the reading note.
  */
 const books = defineCollection({
   loader: notionLoader({
@@ -27,7 +26,6 @@ const books = defineCollection({
     database_id: import.meta.env.NOTION_BOOKS_DB,
     // Newest reads first; unread ones (no date) sink to the bottom.
     sorts: [{ property: 'Date Read', direction: 'descending' }],
-    // Only surface published books.
     filter: { property: 'Published', checkbox: { equals: true } },
   }),
   schema: notionPageSchema({
@@ -57,7 +55,6 @@ const posts = defineCollection({
     auth: NOTION_TOKEN,
     database_id: import.meta.env.NOTION_POSTS_DB,
     sorts: [{ property: 'Date', direction: 'descending' }],
-    // Only surface published posts.
     filter: { property: 'Published', checkbox: { equals: true } },
   }),
   schema: notionPageSchema({

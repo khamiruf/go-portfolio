@@ -1,0 +1,12 @@
+---
+/** Rating out of five as dots, halves included. Styled by .dots in global.css. */
+export interface Props {
+  value: number;
+  class?: string;
+}
+
+const { value, class: className } = Astro.props;
+---
+
+<span class:list={['dots', className]} role="img" aria-label={`Rated ${value} out of 5`}
+      style={`--rating:${value}`}></span>

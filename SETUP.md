@@ -88,11 +88,14 @@ on the next build.
 ## Bookshelf view
 
 The Readings page shows read and in-progress books as spines, with a switch to
-the cover grid. Spines are generated at build time (`src/lib/spine.ts`): colours
-come from the cover, thickness from OpenLibrary's page count. Results are cached
-in `node_modules/.astro/spines-v2.json`. To regenerate them (say, after a cover
-changes on OpenLibrary), delete that file locally, or clear the project's build
-cache on Cloudflare.
+the cover grid. Books with longer notes get a ribbon.
+
+Covers are downloaded at build time (`src/lib/covers.ts`) from OpenLibrary by
+ISBN, or from the Notion page cover, and served from `/covers/`. Spine colours
+come from the cover and thickness from OpenLibrary's page count
+(`src/lib/spine.ts`). Downloads are cached in `node_modules/.astro` (`covers-v1/`
+and `page-counts-v1.json`). To fetch them again, delete those locally, or clear
+the project's build cache on Cloudflare.
 
 If a page count is missing or wrong, add a **Number** property called `Pages` to the
 `Books` database and fill it in for that book. The property is optional.

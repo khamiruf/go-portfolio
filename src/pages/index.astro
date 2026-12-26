@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BookCard from '../components/BookCard.astro';
 import PostList from '../components/PostList.astro';
-import { POST_SECTIONS, byDateDesc } from '../lib/notion';
+import { POST_SECTIONS, byDateDesc, hasPage } from '../lib/notion';
 
 const books = await getCollection('books');
 const latest = (await getCollection('posts'))
@@ -30,7 +30,7 @@ const index = [
         <p class="eyebrow">PORTFOLIO</p>
         <h1 class="intro-headline">Unintentionally<br />human.</h1>
         <p class="intro-body">
-          Backend engineer. Reads too much. Occasionally boards a plane.
+          Backend engineer. <a href="/readings/">Reads too much</a>. Occasionally boards a plane.
         </p>
       </div>
       <div class="index-panel">
@@ -54,6 +54,7 @@ const index = [
       <div class="book-grid">
         {reading.map((entry) => <BookCard entry={entry} variant="progress" />)}
       </div>
+      <p class="more-link"><a href="/readings/">See the whole shelf ({books.filter(hasPage).length} books) →</a></p>
     </section>
   )}
 

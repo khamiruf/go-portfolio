@@ -2,14 +2,13 @@
 // and a thickness from the page count. Everything here is decorative, so any
 // network failure falls back to defaults instead of failing the build.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { fileToUrl } from 'notion-astro-loader';
 import sharp from 'sharp';
-import { isbnOf, openLibraryCover, type BookEntry } from './notion';
+import { CACHE_DIR, get, getCover, type Cover } from './covers';
+import { isbnOf, type BookEntry } from './notion';
 
 type RGB = [number, number, number];
 
 interface CoverInfo {
-  /** Cover width / height. */
   ratio: number;
   spine: string;
   ink: string;
@@ -26,19 +25,7 @@ export interface Spine extends CoverInfo {
   style: number;
 }
 
-interface Cache {
-  covers: Record<string, CoverInfo>;
-  pages: Record<string, number>;
-}
-
-// Kept beside Astro's own cache, which Cloudflare Pages preserves between
-// builds. Open Library limits cover requests per IP, so avoid repeating them.
-const CACHE_DIR = 'node_modules/.astro';
-const CACHE_FILE = `${CACHE_DIR}/spines-v2.json`;
-const TIMEOUT_MS = 10_000;
-/** Stop asking after this long in total, so a stalled server can't hold up a build. */
-const BUDGET_MS = 60_000;
-const CONCURRENCY = 6;
+const CACHE_FILE = `${CACHE_DIR}/page-counts-v1.json`;
 
 // Pure black: one of pure black/white always reaches 4.5:1 on any colour.
 const BLACK: RGB = [0, 0, 0];
@@ -58,7 +45,6 @@ function luminance(c: RGB): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG contrast ratio. */
 function contrast(a: RGB, b: RGB): number {
   const [lo, hi] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (hi + 0.05) / (lo + 0.05);
@@ -111,15 +97,10 @@ function palette(pixels: RGB[], k = 8): { colours: RGB[]; labels: number[] } {
   return { colours, labels };
 }
 
-async function analyseCover(image: Buffer): Promise<CoverInfo> {
-  const { width = 0, height = 0 } = await sharp(image).metadata();
-  // Open Library occasionally serves a 1×1 blank instead of a 404.
-  if (width < 20 || height < 20) throw new Error('cover too small');
-
+async function analyseCover({ width, height, bytes }: Cover): Promise<CoverInfo> {
   const W = 48;
   const H = 72;
-  const raw = await sharp(image)
-    .flatten({ background: '#fff' })
+  const raw = await sharp(bytes)
     .toColourspace('srgb')
     .resize(W, H, { fit: 'fill' })
     .removeAlpha()
@@ -164,94 +145,65 @@ async function analyseCover(image: Buffer): Promise<CoverInfo> {
   };
 }
 
-async function get(url: string, deadline: number): Promise<Response> {
-  const attempt = () => {
-    const left = deadline - Date.now();
-    if (left <= 0) throw new Error('time budget spent');
-    return fetch(url, { signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, left)) });
-  };
-  // Open Library drops connections now and then; retry those once, but not
-  // timeouts, which would only stall again.
-  const res = await attempt().catch((err) => {
-    if (err?.name === 'TimeoutError') throw err;
-    return attempt();
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res;
-}
+type PageCounts = Record<string, number>;
 
-async function readCache(): Promise<Cache> {
+async function readCache(): Promise<PageCounts> {
   try {
-    const cache = JSON.parse(await readFile(CACHE_FILE, 'utf8'));
-    return { covers: cache.covers ?? {}, pages: cache.pages ?? {} };
+    return JSON.parse(await readFile(CACHE_FILE, 'utf8')) ?? {};
   } catch {
-    return { covers: {}, pages: {} };
+    return {};
   }
 }
 
-/** Page counts by ISBN, in one request. */
-async function fetchPageCounts(isbns: string[], deadline: number): Promise<Record<string, number>> {
+async function fetchPageCounts(isbns: string[]): Promise<PageCounts> {
   if (isbns.length === 0) return {};
   const keys = isbns.map((i) => `ISBN:${i}`).join(',');
-  const res = await get(`https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=${keys}`, deadline);
+  const res = await get(`https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=${keys}`);
   const data = (await res.json()) as Record<string, { number_of_pages?: number }>;
-  const counts: Record<string, number> = {};
+  const counts: PageCounts = {};
   for (const [key, book] of Object.entries(data)) {
     if (book.number_of_pages) counts[key.replace('ISBN:', '')] = book.number_of_pages;
   }
   return counts;
 }
 
-/** Spine data for each book, keyed by entry id. */
 export async function getSpines(entries: BookEntry[]): Promise<Map<string, Spine>> {
-  const cache = await readCache();
-  const deadline = Date.now() + BUDGET_MS;
-
+  const counts = await readCache();
   const unknown = entries
     .filter((e) => !e.data.properties.Pages)
     .map(isbnOf)
-    .filter((i): i is string => !!i && !cache.pages[i]);
+    .filter((i): i is string => !!i && !counts[i]);
   try {
-    Object.assign(cache.pages, await fetchPageCounts(unknown, deadline));
+    Object.assign(counts, await fetchPageCounts(unknown));
+    await mkdir(CACHE_DIR, { recursive: true });
+    await writeFile(CACHE_FILE, JSON.stringify(counts));
   } catch (err) {
-    console.warn(`[spines] page counts unavailable, using default widths: ${err}`);
+    console.warn(`[spines] page counts not updated, using known and default widths: ${err}`);
   }
 
-  const spines = new Map<string, Spine>();
-  const queue = [...entries];
-  const worker = async () => {
-    for (let entry = queue.shift(); entry; entry = queue.shift()) {
-      const isbn = isbnOf(entry);
-      const url = isbn ? openLibraryCover(isbn, 'M') : fileToUrl(entry.data.cover);
-      // Notion's own file URLs are re-signed on every fetch, but the path is
-      // stable. In external URLs the query can be what identifies the image.
-      const key = isbn ?? (entry.data.cover?.type === 'file' ? url?.split('?')[0] : url);
-      let cover = key ? cache.covers[key] : undefined;
-      if (!cover && key && url) {
+  const spines = await Promise.all(
+    entries.map(async (entry): Promise<[string, Spine]> => {
+      const cover = await getCover(entry);
+      let info = fallbackCover(entry.id);
+      if (cover?.bytes) {
         try {
-          cover = await analyseCover(Buffer.from(await (await get(url, deadline)).arrayBuffer()));
-          cache.covers[key] = cover;
+          info = await analyseCover(cover);
         } catch (err) {
           console.warn(`[spines] no colours for "${entry.data.properties.Name}": ${err}`);
         }
       }
-      const pages = entry.data.properties.Pages || (isbn && cache.pages[isbn]) || 250;
+      const isbn = isbnOf(entry);
+      const pages = entry.data.properties.Pages || (isbn && Number(counts[isbn])) || 250;
       const n = hash(entry.id);
-      spines.set(entry.id, {
-        ...(cover ?? fallbackCover(entry.id)),
-        width: Math.round(Math.min(64, Math.max(28, 20 + pages * 0.075))),
+      const spine = {
+        ...info,
+        // 36px is about the narrowest that is comfortable to tap.
+        width: Math.round(Math.min(68, Math.max(36, 24 + pages * 0.075))),
         height: 0.9 + (n % 11) / 100,
         style: n % 3,
-      });
-    }
-  };
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-
-  try {
-    await mkdir(CACHE_DIR, { recursive: true });
-    await writeFile(CACHE_FILE, JSON.stringify(cache));
-  } catch (err) {
-    console.warn(`[spines] could not write cache: ${err}`);
-  }
-  return spines;
+      };
+      return [entry.id, spine];
+    }),
+  );
+  return new Map(spines);
 }

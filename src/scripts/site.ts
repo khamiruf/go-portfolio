@@ -4,7 +4,6 @@
 const root = document.documentElement;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-// ── Theme toggle ──
 {
   const toggle = document.getElementById('theme-toggle');
   const label = () =>
@@ -28,7 +27,6 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   });
 }
 
-// ── Scroll reveal ──
 // Classes are only added here, so without JS (or when printing) content is
 // simply visible. Long-form prose is deliberately not animated.
 if (!reducedMotion.matches && 'IntersectionObserver' in window) {
@@ -60,7 +58,6 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
     .forEach((el) => reveal(el));
 }
 
-// ── Mobile nav ──
 {
   const btn = document.getElementById('hamburger');
   const nav = document.getElementById('primary-nav');
@@ -93,17 +90,19 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
   }
 }
 
-// ── Back to top + reading progress (one rAF-throttled scroll handler) ──
 {
   const backBtn = document.getElementById('back-to-top');
   const bar = document.getElementById('read-progress');
   const hasArticle = !!document.getElementById('post-body');
   let queued = false;
+  let lastY = window.scrollY;
 
   const update = () => {
     queued = false;
     const y = window.scrollY;
-    backBtn?.classList.toggle('visible', y > 400);
+    // Only while scrolling up, so it doesn't sit over what's being read.
+    if (y !== lastY) backBtn?.classList.toggle('visible', y > 400 && y < lastY);
+    lastY = y;
     if (bar && hasArticle) {
       const max = root.scrollHeight - window.innerHeight;
       const progress = max > 0 ? Math.min(1, y / max) : 1;
@@ -124,29 +123,5 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
 
   backBtn?.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-  });
-}
-
-// ── Book cover fallback ──
-// Swap a cover that fails to load (no OpenLibrary cover, expired URL) for the
-// title placeholder rendered next to it.
-{
-  const showPlaceholder = (img: HTMLImageElement) => {
-    img.hidden = true;
-    const placeholder = img.nextElementSibling as HTMLElement | null;
-    if (placeholder) placeholder.hidden = false;
-  };
-  document.addEventListener(
-    'error',
-    (e) => {
-      if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-cover')) {
-        showPlaceholder(e.target);
-      }
-    },
-    true,
-  );
-  // Catch failures that happened before this module ran.
-  document.querySelectorAll<HTMLImageElement>('img[data-cover]').forEach((img) => {
-    if (img.complete && img.currentSrc && img.naturalWidth === 0) showPlaceholder(img);
   });
 }
