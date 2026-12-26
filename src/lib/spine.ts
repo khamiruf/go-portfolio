@@ -34,11 +34,14 @@ interface Cache {
 // Kept beside Astro's own cache, which Cloudflare Pages preserves between
 // builds. Open Library limits cover requests per IP, so avoid repeating them.
 const CACHE_DIR = 'node_modules/.astro';
-const CACHE_FILE = `${CACHE_DIR}/spines-v1.json`;
+const CACHE_FILE = `${CACHE_DIR}/spines-v2.json`;
 const TIMEOUT_MS = 10_000;
+/** Stop asking after this long in total, so a stalled server can't hold up a build. */
+const BUDGET_MS = 60_000;
 const CONCURRENCY = 6;
 
-const BLACK: RGB = [17, 17, 17];
+// Pure black: one of pure black/white always reaches 4.5:1 on any colour.
+const BLACK: RGB = [0, 0, 0];
 const WHITE: RGB = [255, 255, 255];
 /** Spines for books without a usable cover: the site's section colours. */
 const FALLBACKS: RGB[] = [[184, 168, 216], [232, 185, 190], [191, 216, 203], [229, 213, 138], [184, 209, 220]];
@@ -161,28 +164,36 @@ async function analyseCover(image: Buffer): Promise<CoverInfo> {
   };
 }
 
-async function get(url: string): Promise<Response> {
-  const attempt = () => fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  // Open Library drops connections now and then; retry those once.
-  const res = await attempt().catch(attempt);
+async function get(url: string, deadline: number): Promise<Response> {
+  const attempt = () => {
+    const left = deadline - Date.now();
+    if (left <= 0) throw new Error('time budget spent');
+    return fetch(url, { signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, left)) });
+  };
+  // Open Library drops connections now and then; retry those once, but not
+  // timeouts, which would only stall again.
+  const res = await attempt().catch((err) => {
+    if (err?.name === 'TimeoutError') throw err;
+    return attempt();
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res;
 }
 
 async function readCache(): Promise<Cache> {
   try {
-    const { covers = {}, pages = {} } = JSON.parse(await readFile(CACHE_FILE, 'utf8'));
-    return { covers, pages };
+    const cache = JSON.parse(await readFile(CACHE_FILE, 'utf8'));
+    return { covers: cache.covers ?? {}, pages: cache.pages ?? {} };
   } catch {
     return { covers: {}, pages: {} };
   }
 }
 
 /** Page counts by ISBN, in one request. */
-async function fetchPageCounts(isbns: string[]): Promise<Record<string, number>> {
+async function fetchPageCounts(isbns: string[], deadline: number): Promise<Record<string, number>> {
   if (isbns.length === 0) return {};
   const keys = isbns.map((i) => `ISBN:${i}`).join(',');
-  const res = await get(`https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=${keys}`);
+  const res = await get(`https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=${keys}`, deadline);
   const data = (await res.json()) as Record<string, { number_of_pages?: number }>;
   const counts: Record<string, number> = {};
   for (const [key, book] of Object.entries(data)) {
@@ -194,13 +205,14 @@ async function fetchPageCounts(isbns: string[]): Promise<Record<string, number>>
 /** Spine data for each book, keyed by entry id. */
 export async function getSpines(entries: BookEntry[]): Promise<Map<string, Spine>> {
   const cache = await readCache();
+  const deadline = Date.now() + BUDGET_MS;
 
   const unknown = entries
     .filter((e) => !e.data.properties.Pages)
     .map(isbnOf)
     .filter((i): i is string => !!i && !cache.pages[i]);
   try {
-    Object.assign(cache.pages, await fetchPageCounts(unknown));
+    Object.assign(cache.pages, await fetchPageCounts(unknown, deadline));
   } catch (err) {
     console.warn(`[spines] page counts unavailable, using default widths: ${err}`);
   }
@@ -211,12 +223,13 @@ export async function getSpines(entries: BookEntry[]): Promise<Map<string, Spine
     for (let entry = queue.shift(); entry; entry = queue.shift()) {
       const isbn = isbnOf(entry);
       const url = isbn ? openLibraryCover(isbn, 'M') : fileToUrl(entry.data.cover);
-      // Notion's file URLs are re-signed on every fetch; the path is stable.
-      const key = isbn ?? url?.split('?')[0];
+      // Notion's own file URLs are re-signed on every fetch, but the path is
+      // stable. In external URLs the query can be what identifies the image.
+      const key = isbn ?? (entry.data.cover?.type === 'file' ? url?.split('?')[0] : url);
       let cover = key ? cache.covers[key] : undefined;
       if (!cover && key && url) {
         try {
-          cover = await analyseCover(Buffer.from(await (await get(url)).arrayBuffer()));
+          cover = await analyseCover(Buffer.from(await (await get(url, deadline)).arrayBuffer()));
           cache.covers[key] = cover;
         } catch (err) {
           console.warn(`[spines] no colours for "${entry.data.properties.Name}": ${err}`);

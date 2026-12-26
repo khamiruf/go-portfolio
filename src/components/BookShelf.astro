@@ -52,11 +52,11 @@ const shelves = await Promise.all(
   <div class="shelf-scroll" id="shelf-scroll">
     <div class="shelf-row">
       {shelves.map(({ label, books }) => (
-        <div class="shelf-group">
+        <div class="shelf-group" role="group" aria-label={label}>
           <div class="shelf-books">
             {books.map((b) => (
-              <button type="button" class="shelf-book" style={b.style} aria-expanded="false"
-                      aria-controls="shelf-info" aria-label={`${b.title}, ${b.author}`}
+              <button type="button" class="shelf-book" style={b.style} aria-pressed="false"
+                      aria-label={`${b.title}, ${b.author}`}
                       data-tags={b.tags} data-title={b.title}
                       data-by={b.translator ? `${b.author}, trans. ${b.translator}` : b.author}
                       data-rating={b.rating ? ratingDots(b.rating) : undefined}
@@ -79,17 +79,17 @@ const shelves = await Promise.all(
               </button>
             ))}
           </div>
-          <p class="shelf-label"><span>{label}</span></p>
+          <p class="shelf-label" aria-hidden="true"><span>{label}</span></p>
         </div>
       ))}
     </div>
   </div>
   <div class="shelf-info" id="shelf-info">
-    <div aria-live="polite">
+    <div id="shelf-info-text" aria-live="off">
       <p class="shelf-info-title" id="shelf-info-title"></p>
       <p id="shelf-info-by"></p>
       <p class="shelf-info-meta"><span id="shelf-info-rating" role="img"></span><span id="shelf-info-meta"></span></p>
-      <a id="shelf-info-link">Open book page</a>
+      <a id="shelf-info-link" aria-describedby="shelf-info-title">Open book page</a>
     </div>
     <div class="shelf-steps">
       <button type="button" class="shelf-step" id="shelf-prev" aria-label="Previous book">←</button>
@@ -176,19 +176,22 @@ const shelves = await Promise.all(
   .shelf-book:not(.live) .shelf-cover { display: none; }
   .shelf-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
   .shelf-cover img:not([src]) { visibility: hidden; }
-  .shelf-cover-text { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-md); font-weight: 650; text-align: center; }
+  .shelf-cover-text { font: 650 var(--text-base)/1.3 var(--font-display); position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-md); text-align: center; }
 
   .shelf-spine::after, .shelf-cover::before, .shelf-cover::after { content: ''; position: absolute; inset: 0; }
   .shelf-spine::after {
     background: linear-gradient(90deg, #0004, #fff2 22%, #fff0 55%, #0003);
     box-shadow: inset 0 0 0 0.5px #0003;
   }
+  /* Keep near-black spines visible against the dark page. */
+  html[data-theme='dark'] .shelf-spine::after { box-shadow: inset 0 0 0 1px #fff3; }
   .shelf-cover::before { background: #000; opacity: 0.5; transition: opacity var(--turn) var(--turn-ease); }
   .open .shelf-cover::before { opacity: 0; }
   .shelf-cover::after { background: linear-gradient(90deg, #0004, #fff3 2.5%, #0000 6%); }
 
   .shelf-slot {
     position: absolute;
+    z-index: 1; /* above the gloss, which would lower the contrast */
     left: 0;
     right: 0;
     contain: strict;
@@ -218,6 +221,10 @@ const shelves = await Promise.all(
   .shelf-steps { display: flex; gap: var(--space-sm); }
   .shelf-step { width: 44px; height: 44px; border: 1px solid var(--border); border-radius: var(--radius); background: none; color: var(--fg); font-family: var(--font-mono); cursor: pointer; }
   .shelf-step:hover { border-color: var(--fg); }
+
+  @media (max-width: 600px) {
+    .shelf-info { min-height: 215px; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .shelf { --turn: 0s; }
@@ -254,6 +261,15 @@ const shelves = await Promise.all(
     byId('link').setAttribute('href', href);
   }
 
+  /** Only the current book is a tab stop; the arrow keys move between books. */
+  function setCurrent(book: HTMLElement) {
+    current = book;
+    books.forEach((b) => (b.tabIndex = b === book ? 0 : -1));
+  }
+
+  /** The row was too short to centre the open book; try again once it's wider. */
+  let cutShort = false;
+
   /** Scroll so the book is centred once every width has finished animating. */
   function centre(book: HTMLElement, smooth: boolean) {
     let left = book.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
@@ -266,28 +282,30 @@ const shelves = await Promise.all(
       left -= b.offsetWidth - parseFloat(s.getPropertyValue('--w')) + 2 * parseFloat(s.marginLeft);
     }
     const width = book.offsetHeight * parseFloat(getComputedStyle(book).getPropertyValue('--ratio'));
+    left += 12 + width / 2 - scroller.clientWidth / 2;
+    cutShort = left > scroller.scrollWidth - scroller.clientWidth;
     scroller.scrollTo({
-      left: left + 12 + width / 2 - scroller.clientWidth / 2,
+      left,
       behavior: smooth && !reduced.matches ? 'smooth' : 'auto',
     });
   }
 
   async function close(book: HTMLElement) {
     book.classList.remove('open');
-    book.setAttribute('aria-expanded', 'false');
+    book.setAttribute('aria-pressed', 'false');
     await Promise.allSettled(book.getAnimations({ subtree: true }).map((a) => a.finished));
     if (!book.classList.contains('open')) book.classList.remove('live');
   }
 
   function open(book: HTMLElement, smooth = true) {
     books.filter((b) => b !== book && b.classList.contains('open')).forEach(close);
-    current = book;
+    setCurrent(book);
     describe(book);
     loadCover(book);
     book.classList.add('live');
     centre(book, smooth); // also flushes layout, so the turn starts from the spine
     book.classList.add('open');
-    book.setAttribute('aria-expanded', 'true');
+    book.setAttribute('aria-pressed', 'true');
     // Have the neighbours ready for the arrows.
     const list = visible();
     const i = list.indexOf(book);
@@ -301,6 +319,9 @@ const shelves = await Promise.all(
     const i = current ? list.indexOf(current) : -1;
     const next = list[(i + by + list.length) % list.length];
     const hadFocus = books.includes(document.activeElement as HTMLElement);
+    // With focus on the shelf the book itself is announced; from the ←/→
+    // buttons the panel has to be.
+    byId('text').setAttribute('aria-live', hadFocus ? 'off' : 'polite');
     open(next);
     if (hadFocus) next.focus({ preventScroll: true });
   }
@@ -308,6 +329,11 @@ const shelves = await Promise.all(
   /** Shrink spine text to fit. Every slot is searched in step, so each round
       costs one layout instead of one per book. */
   function fitText() {
+    if (document.documentElement.dataset.booksView !== 'shelf') return;
+    // Filtered-out books have no size to measure, so show them meanwhile. This
+    // is synchronous and never painted.
+    const hidden = [shelf, ...groups, ...books].filter((el) => el.hidden);
+    hidden.forEach((el) => (el.hidden = false));
     const slots = [...shelf.querySelectorAll<HTMLElement>('.shelf-slot')].map((el) => {
       const isTitle = el.classList.contains('shelf-title');
       const w = parseFloat(getComputedStyle(el).getPropertyValue('--w'));
@@ -328,14 +354,16 @@ const shelves = await Promise.all(
       slots.forEach((s, i) => (fits[i] ? (s.lo = sizes[i]) : (s.hi = sizes[i])));
     }
     slots.forEach((s) => (s.el.style.fontSize = `${s.lo}px`));
+    hidden.forEach((el) => (el.hidden = true));
   }
 
-  // Set up on first display: a hidden shelf has no sizes to measure.
+  // Set up when displayed: a hidden shelf has no sizes to measure.
   let ready = false;
   function show() {
-    if (ready || document.documentElement.dataset.booksView !== 'shelf') return;
-    ready = true;
+    if (document.documentElement.dataset.booksView !== 'shelf') return;
     fitText();
+    if (ready) return;
+    ready = true;
     document.fonts.ready.then(fitText);
     if (!current && visible()[0]) open(visible()[0], false);
   }
@@ -353,6 +381,7 @@ const shelves = await Promise.all(
     });
   }
   shelf.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // e.g. Alt+← is Back
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
       step(e.key === 'ArrowRight' ? 1 : -1);
@@ -360,9 +389,8 @@ const shelves = await Promise.all(
       books.filter((b) => b.classList.contains('open')).forEach(close);
     }
   });
-  // The last books can't be centred until the row has finished widening.
   shelf.addEventListener('transitionend', (e) => {
-    if (e.propertyName === 'width' && e.target === current && current?.classList.contains('open')) {
+    if (cutShort && e.propertyName === 'width' && e.target === current && current?.classList.contains('open')) {
       centre(current, true);
     }
   });
@@ -374,7 +402,9 @@ const shelves = await Promise.all(
     groups.forEach((g) => (g.hidden = !g.querySelector('.shelf-book:not([hidden])')));
     const list = visible();
     shelf.hidden = list.length === 0;
-    if (ready && list.length && (!current || current.hidden)) open(list[0], false);
+    if (!ready || !list.length) return;
+    if (!current || current.hidden) open(list[0], false);
+    else if (current.classList.contains('open')) centre(current, false);
   });
   show();
 </script>

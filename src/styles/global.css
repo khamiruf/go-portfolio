@@ -1369,6 +1369,7 @@ article:not(.book-page) {
   display: flex;
   align-items: center;
   gap: var(--space-md);
+  min-width: 0;
 }
 
 /* Readings: filter + shelf/grid switch */
@@ -1412,6 +1413,14 @@ html:not([data-books-view]) .view-switch {
   color: var(--bg);
 }
 
+@media (forced-colors: active) {
+  .view-switch button[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
 /* The shelf replaces these two sections; printing always uses the grid. */
 @media screen {
   html[data-books-view='shelf'] .books-section:is([data-section='reading'], [data-section='read']) {
@@ -1430,6 +1439,7 @@ html:not([data-books-view]) .view-switch {
 }
 
 .tag-select {
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--fg);

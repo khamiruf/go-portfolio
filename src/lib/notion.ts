@@ -204,7 +204,7 @@ export function readingStats(html: string): { words: number; minutes: number } {
 
 /** The book's ISBN without hyphens or spaces, or null. */
 export function isbnOf(entry: BookEntry): string | null {
-  return entry.data.properties.ISBN?.replace(/[^0-9Xx]/g, '') || null;
+  return entry.data.properties.ISBN?.replace(/[^0-9Xx]/g, '').toUpperCase() || null;
 }
 
 /**
