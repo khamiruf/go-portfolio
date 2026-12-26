@@ -85,6 +85,16 @@ checked; new `Books` need `Published` checked to appear. Rebuild (locally or via
 the Cloudflare Pages deploy hook) to publish. Unchecking `Published` hides an item
 on the next build.
 
+## Bookshelf view
+
+The Readings page shows read and in-progress books as spines, with a switch to
+the cover grid. Spines are generated at build time (`src/lib/spine.ts`): colours
+come from the cover, thickness from OpenLibrary's page count. Results are cached
+in `node_modules/.astro/spines-v1.json`; delete it to regenerate them.
+
+If a page count is missing or wrong, add a number property called `Pages` to the
+`Books` database and fill it in for that book. The property is optional.
+
 ## Deploy (Cloudflare Pages)
 
 1. Connect the repo in Cloudflare Pages. Framework preset: **Astro**.

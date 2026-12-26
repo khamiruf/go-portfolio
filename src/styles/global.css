@@ -1350,7 +1350,8 @@ article:not(.book-page) {
   .skip-link,
   .header-controls,
   .back-to-top,
-  .tag-filters {
+  .books-controls,
+  .shelf {
     display: none !important;
   }
 }
@@ -1368,7 +1369,54 @@ article:not(.book-page) {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  margin-bottom: var(--space-3xl);
+}
+
+/* Readings: filter + shelf/grid switch */
+.books-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+}
+
+/* The switch needs JS, which sets data-books-view. */
+html:not([data-books-view]) .view-switch {
+  display: none;
+}
+
+.view-switch {
+  display: flex;
+}
+
+.view-switch button {
+  min-height: 36px;
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.view-switch button + button {
+  border-left: 0;
+}
+
+.view-switch button[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+/* The shelf replaces these two sections; printing always uses the grid. */
+@media screen {
+  html[data-books-view='shelf'] .books-section:is([data-section='reading'], [data-section='read']) {
+    display: none;
+  }
 }
 
 .tag-filter-label {

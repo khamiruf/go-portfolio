@@ -2,7 +2,8 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BookCard from '../../components/BookCard.astro';
-import { dateStart } from '../../lib/notion';
+import BookShelf from '../../components/BookShelf.astro';
+import { dateStart, isoDate, type BookEntry } from '../../lib/notion';
 
 // The Notion loader's content-layer cache can leave previously-synced entries
 // in stale positions (it only repositions pages whose last_edited_time
@@ -16,6 +17,16 @@ const byStatus = (s: string) => books.filter((b) => b.data.properties.Status ===
 const reading = byStatus('reading');
 const read = byStatus('read');
 const want = byStatus('want-to-read');
+
+// Shelf order: in progress, then finished books by year, newest first.
+const shelf: { label: string; entries: BookEntry[] }[] = [];
+if (reading.length > 0) shelf.push({ label: 'Reading', entries: reading });
+for (const book of read) {
+  const label = isoDate(dateStart(book.data.properties['Date Read'])).slice(0, 4) || 'Undated';
+  const last = shelf.at(-1);
+  if (last?.label === label) last.entries.push(book);
+  else shelf.push({ label, entries: [book] });
+}
 
 const counts = new Map<string, number>();
 for (const b of books) {
@@ -36,15 +47,32 @@ const tags = [...counts.keys()].sort();
     <span class="page-heading-meta">{books.length} {books.length === 1 ? 'entry' : 'entries'}</span>
   </div>
 
-  {tags.length > 0 && (
-    <div class="tag-filters">
-      <label class="tag-filter-label" for="tag-select">filter</label>
-      <select id="tag-select" class="tag-select">
-        <option value="all">all</option>
-        {tags.map((tag) => <option value={tag}>{tag} ({counts.get(tag)})</option>)}
-      </select>
+  <script is:inline>
+    // Runs before the books are painted. Without JS the grid is shown.
+    (function() {
+      var v;
+      try { v = localStorage.getItem('books-view'); } catch (e) {}
+      document.documentElement.dataset.booksView = v === 'grid' ? 'grid' : 'shelf';
+    })();
+  </script>
+
+  <div class="books-controls">
+    {tags.length > 0 && (
+      <div class="tag-filters">
+        <label class="tag-filter-label" for="tag-select">filter</label>
+        <select id="tag-select" class="tag-select">
+          <option value="all">all</option>
+          {tags.map((tag) => <option value={tag}>{tag} ({counts.get(tag)})</option>)}
+        </select>
+      </div>
+    )}
+    <div class="view-switch" role="group" aria-label="View">
+      <button type="button" data-view="shelf" aria-pressed="false">shelf</button>
+      <button type="button" data-view="grid" aria-pressed="false">grid</button>
     </div>
-  )}
+  </div>
+
+  {shelf.length > 0 && <BookShelf groups={shelf} />}
 
   {reading.length > 0 && (
     <section class="books-section" data-section="reading">
@@ -90,12 +118,13 @@ const tags = [...counts.keys()].sort();
     function applyFilter(tag: string) {
       sel!.value = tag;
       const all = tag === 'all';
-      document.querySelectorAll<HTMLElement>('.book-card, .want-list li').forEach((el) => {
+      document.querySelectorAll<HTMLElement>('.book-card, .shelf-book, .want-list li').forEach((el) => {
         el.hidden = !all && !(el.dataset.tags ?? '').split(',').includes(tag);
       });
       document.querySelectorAll<HTMLElement>('.books-section').forEach((section) => {
         section.hidden = !section.querySelector('.book-card:not([hidden]), .want-list li:not([hidden])');
       });
+      document.dispatchEvent(new Event('books:filter'));
     }
 
     if (sel) {
@@ -111,5 +140,23 @@ const tags = [...counts.keys()].sort();
       const initial = new URLSearchParams(location.search).get('tag');
       if (initial && [...sel.options].some((o) => o.value === initial)) applyFilter(initial);
     }
+
+    const root = document.documentElement;
+    const switches = document.querySelectorAll<HTMLButtonElement>('.view-switch button');
+    const markView = () =>
+      switches.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === root.dataset.booksView)));
+    markView();
+    switches.forEach((b) =>
+      b.addEventListener('click', () => {
+        root.dataset.booksView = b.dataset.view;
+        try {
+          localStorage.setItem('books-view', b.dataset.view!);
+        } catch {
+          // Storage blocked — the switch still works for this page.
+        }
+        markView();
+        document.dispatchEvent(new Event('books:view'));
+      }),
+    );
   </script>
 </BaseLayout>

@@ -202,19 +202,29 @@ export function readingStats(html: string): { words: number; minutes: number } {
   return { words, minutes };
 }
 
+/** The book's ISBN without hyphens or spaces, or null. */
+export function isbnOf(entry: BookEntry): string | null {
+  return entry.data.properties.ISBN?.replace(/[^0-9Xx]/g, '') || null;
+}
+
 /**
- * Resolve a book cover URL. Prefer the stable OpenLibrary cover derived from the
- * ISBN; fall back to the Notion page cover (downloaded and
- * optimized through astro:assets); otherwise none.
- *
  * `default=false` makes OpenLibrary 404 when it has no cover, instead of
  * serving a 1×1 blank image — so the client-side fallback can show the title
  * placeholder rather than an empty box.
  */
-export async function bookCover(entry: BookEntry): Promise<string | null> {
-  const isbn = entry.data.properties.ISBN?.replace(/[^0-9Xx]/g, '');
+export function openLibraryCover(isbn: string, size: 'M' | 'L'): string {
+  return `https://covers.openlibrary.org/b/isbn/${isbn}-${size}.jpg?default=false`;
+}
+
+/**
+ * Resolve a book cover URL. Prefer the stable OpenLibrary cover derived from the
+ * ISBN; fall back to the Notion page cover (downloaded and
+ * optimized through astro:assets); otherwise none.
+ */
+export async function bookCover(entry: BookEntry, size: 'M' | 'L' = 'M'): Promise<string | null> {
+  const isbn = isbnOf(entry);
   if (isbn) {
-    return `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;
+    return openLibraryCover(isbn, size);
   }
   const cover = entry.data.cover;
   if (cover) {
