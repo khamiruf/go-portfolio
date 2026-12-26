@@ -47,7 +47,7 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
     observer.observe(el);
   };
 
-  document.querySelectorAll('.post-list, .want-list').forEach((list) => {
+  document.querySelectorAll('.post-list').forEach((list) => {
     list.querySelectorAll<HTMLElement>(':scope > li').forEach((li, i) => reveal(li, Math.min(i * 45, 180)));
   });
   document.querySelectorAll('.book-grid').forEach((grid) => {

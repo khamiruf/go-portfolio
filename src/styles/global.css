@@ -517,11 +517,11 @@ main {
 }
 
 @media (hover: hover) {
-  .book-card:hover .book-cover {
+  a.book-card:hover .book-cover {
     opacity: 0.7;
   }
 
-  .book-card:hover .book-title {
+  a.book-card:hover .book-title {
     color: var(--fg-muted);
   }
 }
@@ -569,6 +569,7 @@ main {
 }
 
 .book-title {
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.3;
@@ -656,36 +657,6 @@ main {
 
 .books-section:last-child {
   margin-bottom: 0;
-}
-
-.want-list {
-  list-style: none;
-}
-
-.want-list li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-md);
-  padding: var(--space-md) 0;
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-base);
-}
-
-.want-list li:first-child {
-  border-top: 1px solid var(--border);
-}
-
-.want-list .book-author {
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  flex-shrink: 0;
-}
-
-.want-list .book-translator {
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  font-style: italic;
-  flex-shrink: 0;
 }
 
 .page-heading-row {
@@ -1191,13 +1162,13 @@ article:not(.book-page) {
 
 @container (max-width: 480px) {
   .book-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @container (max-width: 280px) {
   .book-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1310,11 +1281,6 @@ article:not(.book-page) {
 
   .book-back {
     margin-bottom: var(--space-md);
-  }
-
-  .want-list li {
-    flex-direction: column;
-    gap: 2px;
   }
 
   .article-header {
@@ -1443,9 +1409,10 @@ html:not([data-books-view]) .view-switch {
   }
 }
 
-/* The shelf replaces these two sections; printing always uses the grid. */
+/* The shelves replace the grids, except when printing. */
 @media screen {
-  html[data-books-view='shelf'] .books-section:is([data-section='reading'], [data-section='read']) {
+  html[data-books-view='shelf'] .books-section:is([data-section='reading'], [data-section='read']),
+  html[data-books-view='shelf'] [data-section='want'] .book-grid {
     display: none;
   }
 }
