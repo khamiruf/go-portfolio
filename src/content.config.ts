@@ -37,6 +37,8 @@ const books = defineCollection({
       Translator: t.rich_text,
       ISBN: t.rich_text,
       Progress: t.number.nullable(),
+      // Optional: overrides OpenLibrary's page count for the spine width.
+      Pages: t.number.optional(),
       Status: t.select,
       Rating: t.number.nullable(),
       'Date Read': t.date.nullable(),

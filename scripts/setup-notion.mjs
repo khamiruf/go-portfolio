@@ -35,6 +35,7 @@ const booksProps = {
   Translator: { rich_text: {} },
   ISBN: { rich_text: {} },
   Progress: { number: {} },
+  Pages: { number: {} },
   Status: {
     select: {
       options: [
