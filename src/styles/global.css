@@ -569,6 +569,7 @@ main {
 }
 
 .book-title {
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.3;
@@ -1161,13 +1162,13 @@ article:not(.book-page) {
 
 @container (max-width: 480px) {
   .book-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @container (max-width: 280px) {
   .book-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
