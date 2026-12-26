@@ -87,8 +87,9 @@ on the next build.
 
 ## Bookshelf view
 
-The Readings page shows read and in-progress books as spines, with a switch to
-the cover grid. Books with longer notes get a ribbon.
+The Readings page shows in-progress and read books on one shelf and want-to-read
+books on a second, with a switch to the cover grid. Books with longer notes get a
+ribbon.
 
 Covers are downloaded at build time (`src/lib/covers.ts`) from OpenLibrary by
 ISBN, or from the Notion page cover, and served from `/covers/`. Spine colours

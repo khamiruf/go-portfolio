@@ -4,16 +4,18 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import BookCard from '../../components/BookCard.astro';
 import BookShelf from '../../components/BookShelf.astro';
 import { byDateReadDesc, dateStart, isoDate, type BookEntry } from '../../lib/notion';
+import { getSpines } from '../../lib/spine';
 
 const books = (await getCollection('books')).sort(byDateReadDesc);
 const byStatus = (s: string) => books.filter((b) => b.data.properties.Status === s);
 const reading = byStatus('reading');
 const read = byStatus('read');
 const want = byStatus('want-to-read');
+const spines = await getSpines(books);
 
 // Shelf order: in progress, then finished books by year, newest first.
 const shelf: { label: string; entries: BookEntry[] }[] = [];
-if (reading.length > 0) shelf.push({ label: 'Reading', entries: reading });
+if (reading.length > 0) shelf.push({ label: 'Reading now', entries: reading });
 for (const book of read) {
   const label = isoDate(dateStart(book.data.properties['Date Read'])).slice(0, 4) || 'Undated';
   const last = shelf.at(-1);
@@ -78,11 +80,11 @@ const total = `${onShelf} on the shelf${want.length > 0 ? ` · ${want.length} to
     </div>
   </div>
 
-  {shelf.length > 0 && <BookShelf groups={shelf} />}
+  {shelf.length > 0 && <BookShelf groups={shelf} spines={spines} />}
 
   {reading.length > 0 && (
     <section class="books-section" data-section="reading">
-      <p class="section-label">Reading<span class="section-count">{reading.length}</span></p>
+      <p class="section-label">Reading now<span class="section-count">{reading.length}</span></p>
       <div class="book-grid">
         {reading.map((entry) => <BookCard entry={entry} variant="progress" />)}
       </div>
@@ -99,20 +101,14 @@ const total = `${onShelf} on the shelf${want.length > 0 ? ` · ${want.length} to
   )}
 
   <section class="books-section" data-section="want">
-    <p class="section-label">Want to read<span class="section-count">{want.length}</span></p>
+    <p class="section-label">To read<span class="section-count">{want.length}</span></p>
     {want.length > 0 ? (
-      <ul class="want-list">
-        {want.map((entry) => {
-          const p = entry.data.properties;
-          return (
-            <li data-reveal data-tags={(p.Tags ?? []).join(',')}>
-              <span class="book-title">{p.Name}</span>
-              <span class="book-author">{p.Author}</span>
-              {p.Translator && <span class="book-translator">trans. {p.Translator}</span>}
-            </li>
-          );
-        })}
-      </ul>
+      <>
+        <BookShelf groups={[{ label: 'To read', entries: want }]} spines={spines} wanted />
+        <div class="book-grid">
+          {want.map((entry) => <BookCard entry={entry} />)}
+        </div>
+      </>
     ) : (
       <p class="muted">Nothing queued up. This won't last long.</p>
     )}
@@ -124,19 +120,19 @@ const total = `${onShelf} on the shelf${want.length > 0 ? ` · ${want.length} to
     function applyFilter(tag: string) {
       sel!.value = tag;
       const all = tag === 'all';
-      document.querySelectorAll<HTMLElement>('.book-card, .shelf-book, .want-list li').forEach((el) => {
+      document.querySelectorAll<HTMLElement>('.book-card, .shelf-book').forEach((el) => {
         el.hidden = !all && !(el.dataset.tags ?? '').split(',').includes(tag);
       });
       document.querySelectorAll<HTMLElement>('.books-section').forEach((section) => {
-        const left = section.querySelectorAll('.book-card:not([hidden]), .want-list li:not([hidden])').length;
-        // An empty want-to-read list has its own message.
+        const left = section.querySelectorAll('.book-card:not([hidden])').length;
+        // An empty to-read shelf has its own message.
         section.hidden = left === 0 && !(all && section.dataset.section === 'want');
         section.querySelector('.section-count')!.textContent = String(left);
       });
-      const shown = (list: string) => document.querySelectorAll(`${list}:not([hidden])`).length;
       const count = document.getElementById('books-count')!;
-      const toRead = shown('.want-list li');
-      count.textContent = `${shown('.book-card')} on the shelf${toRead > 0 ? ` · ${toRead} to read` : ''}`;
+      const cards = document.querySelectorAll('.book-card:not([hidden])').length;
+      const toRead = document.querySelectorAll('[data-section="want"] .book-card:not([hidden])').length;
+      count.textContent = `${cards - toRead} on the shelf${toRead > 0 ? ` · ${toRead} to read` : ''}`;
       document.getElementById('tag-clear')!.hidden = all;
       document.dispatchEvent(new Event('books:filter'));
     }
