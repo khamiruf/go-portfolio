@@ -99,11 +99,14 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
   const bar = document.getElementById('read-progress');
   const hasArticle = !!document.getElementById('post-body');
   let queued = false;
+  let lastY = window.scrollY;
 
   const update = () => {
     queued = false;
     const y = window.scrollY;
-    backBtn?.classList.toggle('visible', y > 400);
+    // Only while scrolling up, so it doesn't sit over what's being read.
+    if (y !== lastY) backBtn?.classList.toggle('visible', y > 400 && y < lastY);
+    lastY = y;
     if (bar && hasArticle) {
       const max = root.scrollHeight - window.innerHeight;
       const progress = max > 0 ? Math.min(1, y / max) : 1;

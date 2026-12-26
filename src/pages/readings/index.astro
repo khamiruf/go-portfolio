@@ -37,7 +37,8 @@ const tagGroups = [
   { label: 'Common', tags: common },
   { label: 'More', tags: tags.filter((t) => !common.includes(t)) },
 ].filter((g) => g.tags.length > 0);
-const total = `${books.length} ${books.length === 1 ? 'book' : 'books'}`;
+const onShelf = reading.length + read.length;
+const total = `${onShelf} on the shelf${want.length > 0 ? ` · ${want.length} to read` : ''}`;
 ---
 
 <BaseLayout
@@ -47,7 +48,7 @@ const total = `${books.length} ${books.length === 1 ? 'book' : 'books'}`;
 >
   <div class="page-heading-row page-heading-compact">
     <h1 class="page-heading">Readings</h1>
-    <span class="page-heading-meta" id="books-count" data-total={total} role="status">{total}</span>
+    <span class="page-heading-meta" id="books-count" role="status">{total}</span>
   </div>
 
   <script is:inline>
@@ -137,17 +138,9 @@ const total = `${books.length} ${books.length === 1 ? 'book' : 'books'}`;
       });
       const shown = (list: string) => document.querySelectorAll(`${list}:not([hidden])`).length;
       const count = document.getElementById('books-count')!;
-      count.textContent = all
-        ? count.dataset.total!
-        : `${shown('.book-card')} on the shelf · ${shown('.want-list li')} to read`;
+      const toRead = shown('.want-list li');
+      count.textContent = `${shown('.book-card')} on the shelf${toRead > 0 ? ` · ${toRead} to read` : ''}`;
       document.getElementById('tag-clear')!.hidden = all;
-      try {
-        // Book pages use this to link back to the same filter.
-        if (all) sessionStorage.removeItem('readings-tag');
-        else sessionStorage.setItem('readings-tag', tag);
-      } catch {
-        // Storage blocked — the filter still works.
-      }
       document.dispatchEvent(new Event('books:filter'));
     }
 

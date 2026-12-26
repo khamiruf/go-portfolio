@@ -105,13 +105,10 @@ const description = hasNote
 
   <script>
     // Return to the filter the reader came from, if this book is in it.
-    try {
-      const tag = sessionStorage.getItem('readings-tag');
-      document.querySelectorAll<HTMLAnchorElement>('a[data-back]').forEach((a) => {
-        if (tag && a.dataset.back!.split(',').includes(tag)) a.search += `&tag=${encodeURIComponent(tag)}`;
-      });
-    } catch {
-      // Storage blocked — the link still returns to this book.
-    }
+    const from = document.referrer ? new URL(document.referrer) : null;
+    const tag = from?.origin === location.origin && from.pathname === '/readings/' && from.searchParams.get('tag');
+    document.querySelectorAll<HTMLAnchorElement>('a[data-back]').forEach((a) => {
+      if (tag && a.dataset.back!.split(',').includes(tag)) a.search += `&tag=${encodeURIComponent(tag)}`;
+    });
   </script>
 </BaseLayout>

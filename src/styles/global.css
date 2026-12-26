@@ -334,7 +334,7 @@ main {
 }
 
 .footer-mark {
-  color: var(--border);
+  color: var(--fg-muted);
   letter-spacing: 0.08em;
 }
 
@@ -388,6 +388,7 @@ main {
   color: var(--fg-muted);
   max-width: var(--max-w-prose);
   line-height: 1.6;
+  text-wrap: pretty;
 }
 
 .intro-body a {
@@ -640,6 +641,12 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+.book-note {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--fg);
+}
+
 .progress-bar {
   height: 3px;
   background: var(--border);
@@ -740,8 +747,9 @@ main {
   white-space: nowrap;
 }
 
-/* Readings: keep the shelf and its link on the first screen. */
-html[data-books-view] main {
+/* Keep the shelf's link, and the start of a book's notes, on the first screen. */
+html[data-books-view] main,
+main:has(.book-page) {
   padding-top: var(--space-xl);
 }
 
@@ -978,7 +986,7 @@ article:not(.book-page) {
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  margin-bottom: var(--space-3xl);
+  margin-bottom: var(--space-xl);
   transition: color var(--dur-fast) var(--ease-out-quart);
 }
 
@@ -991,8 +999,8 @@ article:not(.book-page) {
   grid-template-columns: min(160px, 38%) 1fr;
   gap: var(--space-3xl);
   align-items: start;
-  margin-bottom: var(--space-3xl);
-  padding-bottom: var(--space-3xl);
+  margin-bottom: var(--space-xl);
+  padding-bottom: var(--space-xl);
   border-bottom: 1px solid var(--border);
 }
 
@@ -1330,7 +1338,7 @@ article:not(.book-page) {
   }
 
   .book-back {
-    margin-bottom: var(--space-2xl);
+    margin-bottom: var(--space-md);
   }
 
   .want-list li {
@@ -1487,6 +1495,7 @@ html:not([data-books-view]) .view-switch {
 
 .tag-select {
   min-width: 0;
+  min-height: 36px;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--fg);

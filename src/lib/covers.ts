@@ -1,8 +1,8 @@
 // Book covers, downloaded at build time and served from this site by
 // src/pages/covers/[file].ts. Visitors used to load them from OpenLibrary, whose
 // redirects through archive.org can be slow, stall, or hit a per-visitor limit.
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileToUrl } from 'notion-astro-loader';
 import sharp from 'sharp';
 import { isbnOf, type BookEntry } from './notion';
@@ -64,11 +64,16 @@ async function limited<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-async function download(url: string, cacheFile: string): Promise<Buffer> {
+async function download(url: string, cacheFile: string): Promise<Cover> {
+  const toCover = async (bytes: Buffer): Promise<Cover> => {
+    // Decodes the whole image, so a file cut short by a killed build is rejected.
+    const { info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+    return { src: `/covers/${digest(bytes)}.webp`, width: info.width, height: info.height, bytes };
+  };
   try {
-    return await readFile(cacheFile);
+    return await toCover(await readFile(cacheFile));
   } catch {
-    // Not cached yet.
+    // Not cached yet, or unreadable: download it.
   }
   const original = Buffer.from(await (await get(url)).arrayBuffer());
   const { width = 0, height = 0 } = await sharp(original).metadata();
@@ -82,34 +87,53 @@ async function download(url: string, cacheFile: string): Promise<Buffer> {
     .toBuffer();
   try {
     await mkdir(COVER_DIR, { recursive: true });
-    await writeFile(cacheFile, bytes);
+    // Renamed into place, so nothing ever reads a half-written file.
+    const temp = `${cacheFile}.${randomUUID()}.tmp`;
+    await writeFile(temp, bytes);
+    await rename(temp, cacheFile);
   } catch (err) {
     console.warn(`[covers] could not write cache: ${err}`);
   }
-  return bytes;
+  return toCover(bytes);
+}
+
+interface Source {
+  url: string;
+  cacheKey: string;
+  /** Signed Notion URLs expire, so they must never reach the page. */
+  expires: boolean;
+}
+
+function sourcesOf(entry: BookEntry): Source[] {
+  const sources: Source[] = [];
+  const isbn = isbnOf(entry);
+  if (isbn) {
+    const url = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+    sources.push({ url, cacheKey: isbn, expires: false });
+  }
+  const url = fileToUrl(entry.data.cover);
+  if (url) {
+    const expires = entry.data.cover?.type === 'file';
+    // Signed URLs change on every fetch, but their path is stable. In external
+    // URLs the query can be what identifies the image.
+    sources.push({ url, cacheKey: expires ? url.split('?')[0] : url, expires });
+  }
+  return sources;
 }
 
 async function resolveCover(entry: BookEntry): Promise<Cover | null> {
-  const isbn = isbnOf(entry);
-  const file = entry.data.cover;
-  const url = isbn
-    ? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`
-    : fileToUrl(file);
-  if (!url) return null;
-  // Notion's own file URLs are re-signed on every fetch, but the path is
-  // stable. In external URLs the query can be what identifies the image.
-  const key = isbn ?? (file?.type === 'file' ? url.split('?')[0] : url);
-  try {
-    const bytes = await limited(() => download(url, `${COVER_DIR}/${digest(key)}.webp`));
-    const { width = 2, height = 3 } = await sharp(bytes).metadata();
-    return { src: `/covers/${digest(bytes)}.webp`, width, height, bytes };
-  } catch (err) {
-    console.warn(`[covers] "${entry.data.properties.Name}": ${err}`);
-    // A 404 means there is no cover, and signed Notion URLs expire. Otherwise
-    // the visitor's browser may have better luck.
-    const gone = err instanceof Error && /HTTP 40[04]|blank image/.test(err.message);
-    return gone || (!isbn && file?.type === 'file') ? null : { src: url, width: 2, height: 3 };
+  let remote: Cover | null = null;
+  for (const { url, cacheKey, expires } of sourcesOf(entry)) {
+    try {
+      return await limited(() => download(url, `${COVER_DIR}/${digest(cacheKey)}.webp`));
+    } catch (err) {
+      console.warn(`[covers] "${entry.data.properties.Name}": ${err}`);
+      // Unless there is no image there, the visitor's browser may have better luck.
+      const gone = err instanceof Error && /HTTP 40[04]|blank image/.test(err.message);
+      if (!gone && !expires) remote ??= { src: url, width: 2, height: 3 };
+    }
   }
+  return remote;
 }
 
 const covers = new Map<string, Promise<Cover | null>>();

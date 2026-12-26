@@ -2,7 +2,7 @@
 import BookCover from './BookCover.astro';
 import Rating from './Rating.astro';
 import { getCover } from '../lib/covers';
-import { hrefFor, dateStart, isoDate, longDate, type BookEntry } from '../lib/notion';
+import { hrefFor, dateStart, isoDate, longDate, noteInfo, type BookEntry } from '../lib/notion';
 
 export interface Props {
   entry: BookEntry;
@@ -16,6 +16,7 @@ const cover = await getCover(entry);
 const href = await hrefFor(entry);
 const tags = (p.Tags ?? []).join(',');
 const read = dateStart(p['Date Read']);
+const note = noteInfo(entry);
 ---
 
 <a href={href} class="book-card" data-reveal data-tags={tags}>
@@ -38,6 +39,7 @@ const read = dateStart(p['Date Read']);
     {variant === 'rating' && p.Rating ? (
       <p class="book-rating"><Rating value={p.Rating} /></p>
     ) : null}
-    {variant === 'rating' && read ? <p class="book-date">Finished <time datetime={isoDate(read)}>{longDate(read)}</time></p> : null}
+    {variant === 'rating' && p.Status === 'read' && read ? <p class="book-date">Finished <time datetime={isoDate(read)}>{longDate(read)}</time></p> : null}
+    {variant !== 'plain' && note.long && <p class="book-note">Notes · {note.minutes} min</p>}
   </div>
 </a>
