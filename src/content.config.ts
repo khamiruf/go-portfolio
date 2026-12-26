@@ -19,7 +19,7 @@ if (missing.length > 0) {
 
 /**
  * Books collection — one Notion page per book. Page body = the reading note.
- * Covers are resolved at render time by `bookCover` (src/lib/notion.ts).
+ * Covers are downloaded at build time by `getCover` (src/lib/covers.ts).
  */
 const books = defineCollection({
   loader: notionLoader({

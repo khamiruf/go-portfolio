@@ -1,12 +1,14 @@
 ---
 /**
- * Books as a row of spines; clicking one turns it to its front cover.
+ * Books as a row of spines. The first click turns one to its front cover, the
+ * next follows the link to its page.
  * Needs JavaScript, so the readings page shows the plain grid unless the script
  * there sets data-books-view="shelf" on <html>.
  */
 import '@fontsource/oswald/latin-500.css';
 import '@fontsource/eb-garamond/latin-600.css';
-import { bookCover, ratingDots, hrefFor, dateStart, isoDate, type BookEntry } from '../lib/notion';
+import { getCover } from '../lib/covers';
+import { hrefFor, slugFor, dateStart, longDate, noteInfo, type BookEntry } from '../lib/notion';
 import { getSpines } from '../lib/spine';
 
 export interface Props {
@@ -24,6 +26,9 @@ const shelves = await Promise.all(
       entries.map(async (entry) => {
         const p = entry.data.properties;
         const s = spines.get(entry.id)!;
+        const note = noteInfo(entry);
+        const reading = p.Status === 'reading';
+        const date = longDate(dateStart(p['Date Read']));
         const title = p.Name.trim();
         const author = p.Author.trim();
         return {
@@ -32,10 +37,17 @@ const shelves = await Promise.all(
           translator: p.Translator,
           tags: (p.Tags ?? []).join(','),
           href: await hrefFor(entry),
-          cover: await bookCover(entry, 'L'),
+          slug: await slugFor(entry),
+          cover: (await getCover(entry))?.src,
           rating: p.Rating,
-          progress: p.Status === 'reading' ? p.Progress : null,
-          date: isoDate(dateStart(p['Date Read'])),
+          note,
+          meta: reading ? (p.Progress ? `Reading, ${p.Progress}% through` : 'Reading now') : date && `Finished ${date}`,
+          label: [
+            title,
+            author,
+            p.Rating && `rated ${p.Rating} out of 5`,
+            note.long ? `notes, ${note.minutes} minute read` : note.words > 0 ? 'short note' : 'no notes',
+          ].filter(Boolean).join(', '),
           type: s.style,
           style: [
             `--w:${s.width}px`, `--k:${s.height}`, `--ratio:${s.ratio}`,
@@ -49,20 +61,22 @@ const shelves = await Promise.all(
 ---
 
 <section class="shelf" id="shelf" aria-label="Bookshelf">
+  {shelves.length > 1 && (
+    <div class="shelf-years" role="group" aria-label="Jump to">
+      {shelves.map(({ label }, i) => <button type="button" data-group={i}>{label}</button>)}
+    </div>
+  )}
   <div class="shelf-scroll" id="shelf-scroll">
     <div class="shelf-row">
       {shelves.map(({ label, books }) => (
         <div class="shelf-group" role="group" aria-label={label}>
           <div class="shelf-books">
             {books.map((b) => (
-              <button type="button" class="shelf-book" style={b.style} aria-pressed="false"
-                      aria-label={`${b.title}, ${b.author}`}
-                      data-tags={b.tags} data-title={b.title}
-                      data-by={b.translator ? `${b.author}, trans. ${b.translator}` : b.author}
-                      data-rating={b.rating ? ratingDots(b.rating) : undefined}
-                      data-rating-label={b.rating ? `Rated ${b.rating} out of 5` : undefined}
-                      data-meta={b.progress ? `${b.progress}% through` : b.date}
-                      data-href={b.href}>
+              <a class="shelf-book" href={b.href} style={b.style} aria-label={b.label} draggable="false"
+                 data-slug={b.slug} data-tags={b.tags} data-title={b.title}
+                 data-by={b.translator ? `${b.author}, trans. ${b.translator}` : b.author}
+                 data-rating={b.rating || undefined} data-meta={b.meta}
+                 data-link={b.note.label} data-excerpt={b.note.excerpt} data-long={b.note.long ? '' : undefined}>
                 <span class="shelf-lift">
                   <span class="shelf-box">
                     <span class:list={['shelf-spine', `shelf-type-${b.type}`]}>
@@ -71,12 +85,13 @@ const shelves = await Promise.all(
                       <span class="shelf-slot shelf-author"><span>{straight(b.author)}</span></span>
                     </span>
                     <span class="shelf-cover">
-                      {b.cover && <img data-src={b.cover} data-cover alt="" decoding="async" />}
-                      <span class="shelf-cover-text" hidden={!!b.cover}>{b.title}</span>
+                      <span class="shelf-cover-text">{b.title}</span>
+                      {b.cover && <img data-src={b.cover} alt="" decoding="async" draggable="false" />}
                     </span>
                   </span>
                 </span>
-              </button>
+                {b.note.long && <span class="shelf-ribbon"></span>}
+              </a>
             ))}
           </div>
           <p class="shelf-label" aria-hidden="true"><span>{label}</span></p>
@@ -84,23 +99,29 @@ const shelves = await Promise.all(
       ))}
     </div>
   </div>
-  <div class="shelf-info" id="shelf-info">
-    <div id="shelf-info-text" aria-live="off">
+  <div class="shelf-info">
+    <div class="shelf-info-text" id="shelf-info-text" aria-live="off">
       <p class="shelf-info-title" id="shelf-info-title"></p>
       <p id="shelf-info-by"></p>
-      <p class="shelf-info-meta"><span id="shelf-info-rating" role="img"></span><span id="shelf-info-meta"></span></p>
-      <a id="shelf-info-link" aria-describedby="shelf-info-title">Open book page</a>
+      <p class="shelf-info-meta"><span class="dots" id="shelf-info-rating" role="img"></span><span id="shelf-info-meta"></span></p>
+      <a class="shelf-read" id="shelf-info-link" aria-describedby="shelf-info-title"></a>
+      <p class="shelf-info-excerpt" id="shelf-info-excerpt"></p>
     </div>
     <div class="shelf-steps">
+      <button type="button" class="shelf-step" id="shelf-show" hidden>Show book</button>
       <button type="button" class="shelf-step" id="shelf-prev" aria-label="Previous book">←</button>
       <button type="button" class="shelf-step" id="shelf-next" aria-label="Next book">→</button>
     </div>
   </div>
+  <p class="shelf-key"><span class="shelf-ribbon" aria-hidden="true"></span>A ribbon marks a book with longer notes.</p>
 </section>
+<p class="muted shelf-empty" id="shelf-empty" hidden>Nothing on the shelf with this tag yet.</p>
 
 <style is:global>
   .shelf { display: none; margin-bottom: var(--space-3xl); }
   html[data-books-view='shelf'] .shelf { display: block; }
+  html:not([data-books-view='shelf']) .shelf-empty { display: none; }
+  .shelf-empty { margin-bottom: var(--space-3xl); }
 
   .shelf {
     --shelf-h: 320px;
@@ -116,8 +137,37 @@ const shelves = await Promise.all(
     height: calc(var(--shelf-h) + 1px);
     border-bottom: 1px solid var(--border);
   }
+  .shelf-years { display: flex; gap: var(--space-xs); overflow-x: auto; scrollbar-width: none; margin-left: -10px; }
+  .shelf-years button {
+    flex: none;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    background: none;
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+  .shelf-years button:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
+  .shelf-years button:focus-visible { outline-offset: -2px; }
+
+  /* Hangs below the book, over the edge of the shelf. */
+  .shelf-ribbon {
+    position: absolute;
+    left: 9px;
+    bottom: -13px;
+    width: 9px;
+    height: 14px;
+    background: #c8102e;
+    forced-color-adjust: none;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
+  }
+  .shelf-key { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); font-size: var(--text-sm); color: var(--fg-muted); }
+  .shelf-key .shelf-ribbon { position: static; flex: none; }
+
   .shelf-label {
-    padding: var(--space-sm) 0;
+    padding: 18px 0 var(--space-xs);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--fg-muted);
@@ -130,10 +180,10 @@ const shelves = await Promise.all(
     flex: none;
     width: var(--w);
     height: calc(var(--shelf-h) * var(--k));
-    border: 0;
-    background: none;
     color: inherit;
-    cursor: pointer;
+    text-decoration: none;
+    -webkit-user-select: none;
+    user-select: none;
     transition:
       width var(--turn) var(--turn-ease),
       margin var(--turn) var(--turn-ease),
@@ -174,8 +224,8 @@ const shelves = await Promise.all(
     border-radius: 0 2px 2px 0;
   }
   .shelf-book:not(.live) .shelf-cover { display: none; }
-  .shelf-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
-  .shelf-cover img:not([src]) { visibility: hidden; }
+  /* Over the title board, which shows until the image arrives. */
+  .shelf-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .shelf-cover-text { font: 650 var(--text-base)/1.3 var(--font-display); position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-md); text-align: center; }
 
   .shelf-spine::after, .shelf-cover::before, .shelf-cover::after { content: ''; position: absolute; inset: 0; }
@@ -214,16 +264,37 @@ const shelves = await Promise.all(
   .shelf-type-2 { font-family: 'Oswald', sans-serif; font-weight: 500; text-transform: uppercase; }
   .shelf-type-2 .shelf-band { top: 0; height: 4%; }
 
-  .shelf-info { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); padding-top: var(--space-md); min-height: 160px; }
+  .shelf-info { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); padding-top: var(--space-sm); min-height: 210px; }
   .shelf-info-title { font-size: var(--text-lg); font-weight: 650; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
-  .shelf-info-meta { display: flex; gap: var(--space-md); font-family: var(--font-mono); font-size: var(--text-sm); color: var(--fg-muted); }
-  .shelf-info a { display: inline-block; padding-block: var(--space-sm); color: var(--fg); }
-  .shelf-steps { display: flex; gap: var(--space-sm); }
-  .shelf-step { width: 44px; height: 44px; border: 1px solid var(--border); border-radius: var(--radius); background: none; color: var(--fg); font-family: var(--font-mono); cursor: pointer; }
+  .shelf-info-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); font-size: var(--text-sm); color: var(--fg-muted); }
+  .shelf-info-excerpt { max-width: 60ch; margin-top: var(--space-md); color: var(--fg-muted); }
+  .shelf-read {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: var(--space-sm);
+    padding: 0 var(--space-md);
+    border: 1px solid var(--fg);
+    border-radius: var(--radius);
+    color: var(--fg);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .shelf-read.has-notes, .shelf-read:hover { background: var(--fg); color: var(--bg); }
+  .shelf-steps { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-sm); flex: none; }
+  .shelf-step { min-width: 44px; height: 44px; padding: 0 var(--space-sm); border: 1px solid var(--border); border-radius: var(--radius); background: none; color: var(--fg); font-family: var(--font-mono); font-size: var(--text-xs); cursor: pointer; }
   .shelf-step:hover { border-color: var(--fg); }
 
   @media (max-width: 600px) {
-    .shelf-info { min-height: 215px; }
+    .shelf { --shelf-h: 270px; }
+    .shelf-info { flex-wrap: wrap; gap: var(--space-md); min-height: 330px; align-content: flex-start; }
+    .shelf-info-text { width: 100%; }
+    .shelf-steps { width: 100%; justify-content: flex-start; }
+  }
+  /* Phones on their side, and short laptop windows. */
+  @media (max-height: 700px) and (min-width: 601px) {
+    .shelf { --shelf-h: 260px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -235,13 +306,13 @@ const shelves = await Promise.all(
   const shelf = document.getElementById('shelf')!;
   const scroller = document.getElementById('shelf-scroll')!;
   const byId = (id: string) => document.getElementById(`shelf-info-${id}`)!;
-  const books = [...shelf.querySelectorAll<HTMLElement>('.shelf-book')];
+  const books = [...shelf.querySelectorAll<HTMLAnchorElement>('.shelf-book')];
   const groups = [...shelf.querySelectorAll<HTMLElement>('.shelf-group')];
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const visible = () => books.filter((b) => !b.hidden);
 
   /** The book the panel describes; it may have been closed again. */
-  let current: HTMLElement | null = null;
+  let current: HTMLAnchorElement | null = null;
 
   function loadCover(book?: HTMLElement) {
     const img = book?.querySelector<HTMLImageElement>('img[data-src]');
@@ -250,20 +321,33 @@ const shelves = await Promise.all(
     delete img.dataset.src;
   }
 
-  function describe(book: HTMLElement) {
-    const { title = '', by = '', rating = '', ratingLabel, meta = '', href = '' } = book.dataset;
+  function describe(book: HTMLAnchorElement) {
+    const { title = '', by = '', rating, meta = '', link = '', excerpt = '', long } = book.dataset;
     byId('title').textContent = title;
     byId('by').textContent = by;
-    byId('rating').textContent = rating;
     byId('rating').hidden = !rating;
-    byId('rating').setAttribute('aria-label', ratingLabel ?? '');
+    byId('rating').style.setProperty('--rating', rating ?? '0');
+    byId('rating').setAttribute('aria-label', `Rated ${rating} out of 5`);
     byId('meta').textContent = meta;
-    byId('link').setAttribute('href', href);
+    byId('excerpt').textContent = excerpt;
+    byId('link').textContent = link;
+    byId('link').setAttribute('href', book.href);
+    byId('link').classList.toggle('has-notes', long !== undefined);
+  }
+
+  /** Keep the open book in the URL, so Back and shared links return to it. */
+  function remember(slug: string | null) {
+    const url = new URL(location.href);
+    if (slug) url.searchParams.set('book', slug);
+    else url.searchParams.delete('book');
+    history.replaceState(null, '', url);
   }
 
   /** Only the current book is a tab stop; the arrow keys move between books. */
-  function setCurrent(book: HTMLElement) {
+  function setCurrent(book: HTMLAnchorElement) {
+    if (current) sight.unobserve(current);
     current = book;
+    sight.observe(book);
     books.forEach((b) => (b.tabIndex = b === book ? 0 : -1));
   }
 
@@ -292,20 +376,21 @@ const shelves = await Promise.all(
 
   async function close(book: HTMLElement) {
     book.classList.remove('open');
-    book.setAttribute('aria-pressed', 'false');
+    book.removeAttribute('aria-current');
     await Promise.allSettled(book.getAnimations({ subtree: true }).map((a) => a.finished));
     if (!book.classList.contains('open')) book.classList.remove('live');
   }
 
-  function open(book: HTMLElement, smooth = true) {
+  function open(book: HTMLAnchorElement, byVisitor = true) {
     books.filter((b) => b !== book && b.classList.contains('open')).forEach(close);
     setCurrent(book);
     describe(book);
     loadCover(book);
     book.classList.add('live');
-    centre(book, smooth); // also flushes layout, so the turn starts from the spine
+    centre(book, byVisitor); // also flushes layout, so the turn starts from the spine
     book.classList.add('open');
-    book.setAttribute('aria-pressed', 'true');
+    book.setAttribute('aria-current', 'true');
+    if (byVisitor) remember(book.dataset.slug!);
     // Have the neighbours ready for the arrows.
     const list = visible();
     const i = list.indexOf(book);
@@ -318,7 +403,7 @@ const shelves = await Promise.all(
     if (!list.length) return;
     const i = current ? list.indexOf(current) : -1;
     const next = list[(i + by + list.length) % list.length];
-    const hadFocus = books.includes(document.activeElement as HTMLElement);
+    const hadFocus = books.includes(document.activeElement as HTMLAnchorElement);
     // With focus on the shelf the book itself is announced; from the ←/→
     // buttons the panel has to be.
     byId('text').setAttribute('aria-live', hadFocus ? 'off' : 'polite');
@@ -365,19 +450,26 @@ const shelves = await Promise.all(
     if (ready) return;
     ready = true;
     document.fonts.ready.then(fitText);
-    if (!current && visible()[0]) open(visible()[0], false);
+    const asked = new URLSearchParams(location.search).get('book');
+    const first = visible().find((b) => b.dataset.slug === asked) ?? firstPick();
+    if (first) open(first, false);
   }
 
   shelf.addEventListener('click', (e) => {
-    const book = (e.target as Element).closest<HTMLElement>('.shelf-book');
-    if (!book) return;
-    if (book.classList.contains('open')) close(book);
-    else open(book);
+    const book = (e.target as Element).closest<HTMLAnchorElement>('.shelf-book');
+    // Leave "open in a new tab" clicks to the browser.
+    if (!book || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (!book.classList.contains('open')) {
+      e.preventDefault();
+      open(book);
+    } else if (e.detail > 1) {
+      e.preventDefault(); // second half of a double click, not a wish to leave
+    }
   });
   // Start fetching a cover as soon as someone looks likely to open it.
   for (const type of ['pointerover', 'focusin']) {
     shelf.addEventListener(type, (e) => {
-      loadCover((e.target as Element).closest<HTMLElement>('.shelf-book') ?? undefined);
+      loadCover((e.target as Element).closest<HTMLAnchorElement>('.shelf-book') ?? undefined);
     });
   }
   shelf.addEventListener('keydown', (e) => {
@@ -397,14 +489,51 @@ const shelves = await Promise.all(
   document.getElementById('shelf-prev')!.addEventListener('click', () => step(-1));
   document.getElementById('shelf-next')!.addEventListener('click', () => step(1));
 
+  // Offer a way back when the open book has been scrolled out of sight.
+  const showBook = document.getElementById('shelf-show')!;
+  const sight = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (e.target === current) showBook.hidden = e.isIntersecting || !current.classList.contains('open');
+      }
+    },
+    { root: scroller, rootMargin: '9999px 0px' },
+  );
+  showBook.addEventListener('click', () => {
+    if (current) centre(current, true);
+    showBook.hidden = true;
+    current?.focus({ preventScroll: true });
+  });
+
+  const years = [...shelf.querySelectorAll<HTMLElement>('.shelf-years button')];
+  // Open the year's newest book rather than only scrolling: the last years share
+  // the end of the shelf, so scrolling alone can look like nothing happened.
+  years.forEach((button) =>
+    button.addEventListener('click', () => {
+      const first = groups[Number(button.dataset.group)].querySelector<HTMLAnchorElement>('.shelf-book:not([hidden])');
+      if (!first) return;
+      byId('text').setAttribute('aria-live', 'polite');
+      open(first);
+    }),
+  );
+
+  /** Where to start: the newest book with something to read. */
+  const firstPick = () => visible().find((b) => b.dataset.long !== undefined) ?? visible()[0];
+
   document.addEventListener('books:view', show);
   document.addEventListener('books:filter', () => {
-    groups.forEach((g) => (g.hidden = !g.querySelector('.shelf-book:not([hidden])')));
+    groups.forEach((g, i) => {
+      g.hidden = !g.querySelector('.shelf-book:not([hidden])');
+      if (years[i]) years[i].hidden = g.hidden;
+    });
     const list = visible();
     shelf.hidden = list.length === 0;
+    document.getElementById('shelf-empty')!.hidden = list.length > 0;
     if (!ready || !list.length) return;
-    if (!current || current.hidden) open(list[0], false);
-    else if (current.classList.contains('open')) centre(current, false);
+    if (!current || current.hidden) {
+      remember(null);
+      open(firstPick(), false);
+    } else if (current.classList.contains('open')) centre(current, false);
   });
   show();
 </script>

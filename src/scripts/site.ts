@@ -126,27 +126,3 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   });
 }
-
-// ── Book cover fallback ──
-// Swap a cover that fails to load (no OpenLibrary cover, expired URL) for the
-// title placeholder rendered next to it.
-{
-  const showPlaceholder = (img: HTMLImageElement) => {
-    img.hidden = true;
-    const placeholder = img.nextElementSibling as HTMLElement | null;
-    if (placeholder) placeholder.hidden = false;
-  };
-  document.addEventListener(
-    'error',
-    (e) => {
-      if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-cover')) {
-        showPlaceholder(e.target);
-      }
-    },
-    true,
-  );
-  // Catch failures that happened before this module ran.
-  document.querySelectorAll<HTMLImageElement>('img[data-cover]').forEach((img) => {
-    if (img.complete && img.currentSrc && img.naturalWidth === 0) showPlaceholder(img);
-  });
-}

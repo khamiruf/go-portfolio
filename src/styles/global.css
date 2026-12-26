@@ -6,7 +6,7 @@
   --bg: #F7F6F1;
   --bg-raised: #F0EFE9;
   --fg: #111111;
-  --fg-muted: #6F6F6A;
+  --fg-muted: #696964;
   --border: #D8D6CF;
   --accent: #111111;
 
@@ -550,28 +550,32 @@ main {
   background: var(--bg-raised);
 }
 
-.book-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+/* A title board under every cover, so a slow or missing image isn't a blank. */
+.book-cover,
+.book-page-cover {
+  position: relative;
 }
 
-.cover-placeholder {
-  width: 100%;
-  height: 100%;
+.cover-board {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--space-sm);
-}
-
-.cover-placeholder span {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--fg-muted);
   text-align: center;
   line-height: 1.4;
+}
+
+.cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .book-info {
@@ -601,10 +605,32 @@ main {
 
 .book-rating {
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--fg);
-  letter-spacing: 0.1em;
   margin-top: 2px;
+}
+
+/* Rating: filled dots clipped to --rating fifths, over a row of empty ones. */
+.dots {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-mono);
+  line-height: 1.4;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.dots::before {
+  content: '○○○○○';
+}
+
+.dots::after {
+  content: '●●●●●';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--rating) * 20%);
+  overflow: hidden;
 }
 
 .book-date {
@@ -712,6 +738,16 @@ main {
   color: var(--fg-muted);
   letter-spacing: 0.06em;
   white-space: nowrap;
+}
+
+/* Readings: keep the shelf and its link on the first screen. */
+html[data-books-view] main {
+  padding-top: var(--space-xl);
+}
+
+.page-heading-compact {
+  margin-bottom: var(--space-md);
+  padding-bottom: var(--space-md);
 }
 
 /* ── Post list ── */
@@ -960,31 +996,11 @@ article:not(.book-page) {
   border-bottom: 1px solid var(--border);
 }
 
-.book-page-cover-img {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-  border: 1px solid var(--border);
-  display: block;
-}
-
-.book-page-cover-placeholder {
+.book-page-cover {
   width: 100%;
   aspect-ratio: 2 / 3;
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-md);
-}
-
-.book-page-cover-placeholder span {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  text-align: center;
-  line-height: 1.4;
 }
 
 .book-page-meta {
@@ -996,9 +1012,8 @@ article:not(.book-page) {
 
 .book-page-rating {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: var(--fg);
-  letter-spacing: 0.12em;
   margin-bottom: var(--space-xs);
 }
 
@@ -1038,7 +1053,8 @@ article:not(.book-page) {
 }
 
 .book-page-review {
-  max-width: var(--max-w-prose);
+  /* About 75 characters a line. */
+  max-width: 56ch;
 }
 
 .review-header {
@@ -1099,6 +1115,25 @@ article:not(.book-page) {
   padding: var(--space-md) var(--space-lg);
   color: var(--fg-muted);
   font-style: italic;
+}
+
+.book-next {
+  margin-top: var(--space-4xl);
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--border);
+}
+
+.more-link {
+  margin-top: var(--space-lg);
+}
+
+.more-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  text-underline-offset: 3px;
 }
 
 /* ── Reading progress bar ── */
@@ -1379,7 +1414,7 @@ article:not(.book-page) {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  margin-bottom: var(--space-xl);
+  margin-bottom: var(--space-md);
 }
 
 /* The switch needs JS, which sets data-books-view. */
@@ -1389,6 +1424,18 @@ html:not([data-books-view]) .view-switch {
 
 .view-switch {
   display: flex;
+}
+
+.tag-clear {
+  min-height: 36px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .view-switch button {
@@ -1477,7 +1524,39 @@ html:not([data-books-view]) .view-switch {
 @media (max-width: 600px) {
   .tag-select {
     font-size: 16px;
-    padding-block: var(--space-sm);
+    padding-block: var(--space-xs);
+  }
+
+  /* Filter and view switch share one row. */
+  .books-controls {
+    flex-wrap: nowrap;
+    gap: var(--space-sm);
+  }
+
+  .tag-filters {
+    flex: 1;
+    gap: var(--space-sm);
+  }
+
+  .tag-select {
+    flex: 1;
+  }
+
+  .tag-filter-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .view-switch {
+    flex: none;
+  }
+
+  .page-heading-compact {
+    flex-direction: row;
+    align-items: baseline;
   }
 }
 
