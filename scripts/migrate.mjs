@@ -38,7 +38,6 @@ function absolutizeMarkdown(md) {
 
 const toBlocks = (md) => absolutizeImages(markdownToBlocks(absolutizeMarkdown(md)));
 
-/** Rewrite site-relative image URLs to absolute so Notion accepts them. */
 function absolutizeImages(blocks) {
   for (const block of blocks) {
     if (block.type === 'image' && block.image?.type === 'external') {
@@ -59,7 +58,6 @@ async function dataSourceId(databaseId) {
   return id;
 }
 
-/** Collect the set of existing page titles (Name) in a data source. */
 async function existingTitles(dsId) {
   const titles = new Set();
   let cursor;

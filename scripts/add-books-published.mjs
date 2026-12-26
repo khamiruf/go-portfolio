@@ -18,14 +18,12 @@ const db = await notion.databases.retrieve({ database_id: NOTION_BOOKS_DB });
 const dsId = db.data_sources?.[0]?.id;
 if (!dsId) throw new Error('No data source for Books database');
 
-// 1. Add the property (merges into the existing schema).
 await notion.dataSources.update({
   data_source_id: dsId,
   properties: { Published: { checkbox: {} } },
 });
 console.log('Added Published checkbox to Books.');
 
-// 2. Backfill every existing book to Published = true.
 let cursor, count = 0;
 do {
   const res = await notion.dataSources.query({ data_source_id: dsId, start_cursor: cursor });

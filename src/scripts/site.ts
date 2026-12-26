@@ -4,7 +4,6 @@
 const root = document.documentElement;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-// ── Theme toggle ──
 {
   const toggle = document.getElementById('theme-toggle');
   const label = () =>
@@ -28,7 +27,6 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   });
 }
 
-// ── Scroll reveal ──
 // Classes are only added here, so without JS (or when printing) content is
 // simply visible. Long-form prose is deliberately not animated.
 if (!reducedMotion.matches && 'IntersectionObserver' in window) {
@@ -60,7 +58,6 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
     .forEach((el) => reveal(el));
 }
 
-// ── Mobile nav ──
 {
   const btn = document.getElementById('hamburger');
   const nav = document.getElementById('primary-nav');
@@ -93,7 +90,6 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
   }
 }
 
-// ── Back to top + reading progress (one rAF-throttled scroll handler) ──
 {
   const backBtn = document.getElementById('back-to-top');
   const bar = document.getElementById('read-progress');

@@ -9,7 +9,6 @@ import { isbnOf, type BookEntry } from './notion';
 type RGB = [number, number, number];
 
 interface CoverInfo {
-  /** Cover width / height. */
   ratio: number;
   spine: string;
   ink: string;
@@ -46,7 +45,6 @@ function luminance(c: RGB): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG contrast ratio. */
 function contrast(a: RGB, b: RGB): number {
   const [lo, hi] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (hi + 0.05) / (lo + 0.05);
@@ -157,7 +155,6 @@ async function readCache(): Promise<PageCounts> {
   }
 }
 
-/** Page counts by ISBN, in one request. */
 async function fetchPageCounts(isbns: string[]): Promise<PageCounts> {
   if (isbns.length === 0) return {};
   const keys = isbns.map((i) => `ISBN:${i}`).join(',');
@@ -170,7 +167,6 @@ async function fetchPageCounts(isbns: string[]): Promise<PageCounts> {
   return counts;
 }
 
-/** Spine data for each book, keyed by entry id. */
 export async function getSpines(entries: BookEntry[]): Promise<Map<string, Spine>> {
   const counts = await readCache();
   const unknown = entries

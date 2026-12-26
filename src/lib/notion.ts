@@ -59,7 +59,6 @@ export async function slugFor(entry: BookEntry | PostEntry): Promise<string> {
   return (await slugMap(entry.collection)).get(entry.id) ?? slugify(entry.data.properties.Name);
 }
 
-/** Root-relative URL of an entry's detail page. */
 export async function hrefFor(entry: BookEntry | PostEntry): Promise<string> {
   const section = entry.collection === 'books' ? 'readings' : entry.data.properties.Section;
   return `/${section}/${await slugFor(entry)}/`;
@@ -67,7 +66,6 @@ export async function hrefFor(entry: BookEntry | PostEntry): Promise<string> {
 
 type NotionDate = { start: Date | string; end: Date | string | null; time_zone: string | null } | null;
 
-/** Pull the start date out of a transformed Notion date property. */
 export function dateStart(d: NotionDate): Date | null {
   if (!d || !d.start) return null;
   return d.start instanceof Date ? d.start : new Date(d.start);
@@ -219,13 +217,11 @@ export interface NoteInfo {
   words: number;
   minutes: number;
   long: boolean;
-  /** Opening lines as plain text. */
   excerpt: string;
   /** Link text that says what the reader will find. */
   label: string;
 }
 
-/** What a book's page has to read. */
 export function noteInfo(entry: BookEntry): NoteInfo {
   const html = entry.rendered?.html?.trim() ?? '';
   const { words, minutes } = readingStats(html);

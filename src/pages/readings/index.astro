@@ -5,9 +5,6 @@ import BookCard from '../../components/BookCard.astro';
 import BookShelf from '../../components/BookShelf.astro';
 import { byDateReadDesc, dateStart, isoDate, type BookEntry } from '../../lib/notion';
 
-// The Notion loader's content-layer cache can leave previously-synced entries
-// in stale positions (it only repositions pages whose last_edited_time
-// changed), so re-sort here rather than trusting collection order.
 const books = (await getCollection('books')).sort(byDateReadDesc);
 const byStatus = (s: string) => books.filter((b) => b.data.properties.Status === s);
 const reading = byStatus('reading');

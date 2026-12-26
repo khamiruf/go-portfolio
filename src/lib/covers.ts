@@ -30,7 +30,6 @@ const digest = (data: string | Buffer) => createHash('sha256').update(data).dige
 
 let deadline = 0;
 
-/** Fetch with a timeout, one retry, and the shared time budget. */
 export async function get(url: string): Promise<Response> {
   // The dev server runs for hours, so only builds have a budget.
   if (import.meta.env.DEV) deadline = Infinity;

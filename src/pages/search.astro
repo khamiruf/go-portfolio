@@ -115,7 +115,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       let results: PagefindResult[];
       try {
         const search = await (await loadPagefind()).debouncedSearch(term, {}, 200);
-        // null: a newer keystroke superseded this search.
         if (search === null) return;
         total = search.results.length;
         results = await Promise.all(search.results.slice(0, MAX_RESULTS).map((r) => r.data()));

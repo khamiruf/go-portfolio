@@ -70,7 +70,6 @@ html[data-section="learnings"] { --section-accent: var(--yellow); }
 html[data-section="travel"] { --section-accent: var(--blue); }
 html[data-section="home"] { --section-accent: var(--pink); }
 
-/* ── Reset ── */
 *,
 *::before,
 *::after {
@@ -79,7 +78,6 @@ html[data-section="home"] { --section-accent: var(--pink); }
   padding: 0;
 }
 
-/* ── Focus ── */
 /* Author styles like `display: flex` would otherwise override the attribute. */
 [hidden] {
   display: none !important;
@@ -95,7 +93,6 @@ html[data-section="home"] { --section-accent: var(--pink); }
   outline: none;
 }
 
-/* ── Skip link ── */
 .skip-link {
   position: absolute;
   top: -100%;
@@ -115,7 +112,6 @@ html[data-section="home"] { --section-accent: var(--pink); }
   top: var(--space-sm);
 }
 
-/* ── Base ── */
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -135,7 +131,6 @@ body {
     color var(--dur-slow) var(--ease-out-quart);
 }
 
-/* ── Layout shells ── */
 .site-header,
 main,
 .site-footer {
@@ -143,7 +138,6 @@ main,
   margin: 0 auto;
 }
 
-/* ── Site header ── */
 .site-header {
   display: flex;
   align-items: center;
@@ -224,7 +218,6 @@ main,
   color: var(--fg);
 }
 
-/* ── Hamburger button ── */
 .hamburger {
   display: none;
   flex-direction: column;
@@ -275,7 +268,6 @@ main,
   transform: translateY(-6.5px) rotate(-45deg);
 }
 
-/* ── Header icon buttons (search, theme toggle) ── */
 .search-link,
 .theme-toggle {
   display: flex;
@@ -307,13 +299,11 @@ main,
   color: var(--fg);
 }
 
-/* ── Main ── */
 main {
   padding: var(--space-4xl) 0;
   min-height: 60vh;
 }
 
-/* ── Site footer ── */
 .site-footer {
   display: flex;
   align-items: baseline;
@@ -338,7 +328,6 @@ main {
   letter-spacing: 0.08em;
 }
 
-/* ── Eyebrow / technical label ── */
 .eyebrow {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -353,7 +342,6 @@ main {
   color: var(--border);
 }
 
-/* ── Homepage hero ── */
 .hero {
   margin-bottom: var(--space-4xl);
   padding-bottom: var(--space-3xl);
@@ -403,7 +391,6 @@ main {
   text-decoration-color: var(--section-accent);
 }
 
-/* ── Index panel (hero spec sheet) ── */
 .index-panel {
   border: 1px solid var(--border);
   background: var(--bg-raised);
@@ -469,7 +456,6 @@ main {
   color: var(--fg-muted);
 }
 
-/* ── Section label ── */
 .section-label {
   display: flex;
   align-items: baseline;
@@ -500,19 +486,16 @@ main {
   margin-left: auto;
 }
 
-/* ── Currently reading ── */
 .currently-reading {
   container-type: inline-size;
 }
 
-/* ── Book grid ── */
 .book-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 160px));
   gap: var(--space-xl) var(--space-lg);
 }
 
-/* ── Book card (link) ── */
 .book-card {
   display: flex;
   flex-direction: column;
@@ -666,7 +649,6 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Books page ── */
 .books-section {
   margin-bottom: var(--space-4xl);
   container-type: inline-size;
@@ -706,7 +688,6 @@ main {
   flex-shrink: 0;
 }
 
-/* ── Page heading ── */
 .page-heading-row {
   display: flex;
   align-items: baseline;
@@ -758,7 +739,6 @@ main:has(.book-page) {
   padding-bottom: var(--space-md);
 }
 
-/* ── Post list ── */
 .post-list {
   list-style: none;
 }
@@ -828,7 +808,6 @@ main:has(.book-page) {
   font-size: var(--text-sm);
 }
 
-/* ── Article / prose ── */
 article:not(.book-page) {
   max-width: var(--max-w-prose);
   margin-inline: auto;
@@ -975,7 +954,6 @@ article:not(.book-page) {
   margin: var(--space-2xl) 0;
 }
 
-/* ── Book detail page ── */
 .book-back {
   display: inline-flex;
   align-items: center;
@@ -1144,7 +1122,6 @@ article:not(.book-page) {
   text-underline-offset: 3px;
 }
 
-/* ── Reading progress bar ── */
 #read-progress {
   position: fixed;
   bottom: 0;
@@ -1159,7 +1136,6 @@ article:not(.book-page) {
   pointer-events: none;
 }
 
-/* ── Back to top ── */
 .back-to-top {
   position: fixed;
   bottom: var(--space-xl);
@@ -1198,7 +1174,6 @@ article:not(.book-page) {
   border-color: var(--fg);
 }
 
-/* ── Scroll reveal ── */
 @media (prefers-reduced-motion: no-preference) {
   .reveal {
     opacity: 0;
@@ -1214,7 +1189,6 @@ article:not(.book-page) {
   }
 }
 
-/* ── Container queries for book grid ── */
 @container (max-width: 480px) {
   .book-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -1227,7 +1201,6 @@ article:not(.book-page) {
   }
 }
 
-/* ── Responsive ── */
 @media (max-width: 600px) {
   .site-header {
     flex-wrap: wrap;
@@ -1235,12 +1208,10 @@ article:not(.book-page) {
     align-items: center;
   }
 
-  /* hamburger replaces inline nav */
   .hamburger {
     display: flex;
   }
 
-  /* nav drops below the header row */
   #primary-nav {
     order: 10;
     flex: 0 0 100%;
@@ -1366,7 +1337,7 @@ article:not(.book-page) {
   }
 }
 
-/* ── Theme toggle icon follows the theme without JS ── */
+/* Theme toggle icon follows the theme without JS. */
 .theme-icon-sun,
 [data-theme="dark"] .theme-icon-moon {
   display: none;
@@ -1376,12 +1347,10 @@ article:not(.book-page) {
   display: block;
 }
 
-/* ── Home: latest posts ── */
 .latest {
   margin-top: var(--space-3xl);
 }
 
-/* ── Print ── */
 @media print {
   .reveal {
     opacity: 1 !important;
@@ -1407,7 +1376,6 @@ article:not(.book-page) {
   border: 1px solid var(--border);
 }
 
-/* tag filters */
 .tag-filters {
   display: flex;
   align-items: center;
@@ -1415,7 +1383,6 @@ article:not(.book-page) {
   min-width: 0;
 }
 
-/* Readings: filter + shelf/grid switch */
 .books-controls {
   display: flex;
   flex-wrap: wrap;
@@ -1569,7 +1536,6 @@ html:not([data-books-view]) .view-switch {
   }
 }
 
-/* ── Search ── */
 .search-form {
   margin-bottom: var(--space-lg);
 }
@@ -1638,7 +1604,6 @@ html:not([data-books-view]) .view-switch {
   border-radius: var(--radius);
 }
 
-/* ── Book detail tags ── */
 .book-page-tags {
   display: flex;
   flex-wrap: wrap;
@@ -1658,7 +1623,6 @@ html:not([data-books-view]) .view-switch {
   color: var(--fg);
 }
 
-/* ── Footer nav ── */
 .footer-nav {
   display: flex;
   gap: var(--space-lg);
@@ -1678,7 +1642,6 @@ html:not([data-books-view]) .view-switch {
   color: var(--fg);
 }
 
-/* ── Figure / figcaption ── */
 .prose figure {
   margin: var(--space-xl) 0;
 }
@@ -1696,7 +1659,6 @@ html:not([data-books-view]) .view-switch {
   margin-top: var(--space-xs);
 }
 
-/* ── Prose image sizing (applies to both <img> and <figure>) ── */
 .prose .img-sm {
   max-width: 340px;
 }
@@ -1709,7 +1671,6 @@ html:not([data-books-view]) .view-switch {
   max-width: 800px;
 }
 
-/* ── Timeline ── */
 .timeline {
   position: relative;
   margin: var(--space-2xl) 0;
