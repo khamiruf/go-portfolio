@@ -12,8 +12,7 @@ export interface Cover {
   src: string;
   width: number;
   height: number;
-  /** WebP data; missing when `src` had to stay remote. */
-  bytes?: Buffer;
+  bytes: Buffer;
 }
 
 // Kept beside Astro's own cache, which Cloudflare Pages preserves between
@@ -100,8 +99,6 @@ async function download(url: string, cacheFile: string): Promise<Cover> {
 interface Source {
   url: string;
   cacheKey: string;
-  /** Signed Notion URLs expire, so they must never reach the page. */
-  expires: boolean;
 }
 
 function sourcesOf(entry: BookEntry): Source[] {
@@ -109,14 +106,14 @@ function sourcesOf(entry: BookEntry): Source[] {
   const isbn = isbnOf(entry);
   if (isbn) {
     const url = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
-    sources.push({ url, cacheKey: isbn, expires: false });
+    sources.push({ url, cacheKey: isbn });
   }
   const url = fileToUrl(entry.data.cover);
   if (url) {
     const expires = entry.data.cover?.type === 'file';
     // Signed URLs change on every fetch, but their path is stable. In external
     // URLs the query can be what identifies the image.
-    sources.push({ url, cacheKey: expires ? url.split('?')[0] : url, expires });
+    sources.push({ url, cacheKey: expires ? url.split('?')[0] : url });
   }
   return sources;
 }

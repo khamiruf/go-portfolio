@@ -1,8 +1,7 @@
-// One-off: add a `Published` checkbox to the Books database and set every
-// existing book to checked, so gating the collection on Published doesn't hide
-// anything already migrated.
+// One-off: add Published and publish existing books only after reviewing drafts.
+// Does nothing when Published already exists. Bulk publication requires consent:
 //
-//   node --env-file=.env scripts/add-books-published.mjs
+//   node --env-file=.env scripts/add-books-published.mjs --publish-existing
 
 import { Client } from '@notionhq/client';
 

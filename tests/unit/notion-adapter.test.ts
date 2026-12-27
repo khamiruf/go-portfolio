@@ -181,3 +181,24 @@ it('keeps in-content heading links aligned with namespaced heading IDs', async (
   await createNotionLoader({ auth: 'fixture-token', database_id: 'books-db', fetch }).load(ctx);
   expect(entries.get('page-1').rendered.html).toContain('href="#content-back-to-top"');
 });
+
+it.each(['incomplete', 'private'])('checks a digest-matched %s cache entry after sync', async corruption => {
+  const { entries, context: ctx } = context();
+  const loader = createNotionLoader({ auth: 'fixture-token', database_id: 'books-db', fetch: transport() });
+  await loader.load(ctx);
+  const cached = entries.get('page-1');
+  if (corruption === 'incomplete') delete cached.rendered;
+  else cached.data.properties.Published = false;
+  if (corruption === 'incomplete') await expect(loader.load(ctx)).rejects.toThrow('incomplete pages were not published');
+  else await loader.load(ctx);
+  expect(entries.has('page-1')).toBe(false);
+});
+
+it('clears stale private and incomplete entries on a successful empty snapshot', async () => {
+  const { entries, context: ctx } = context();
+  entries.set('incomplete', { id: 'incomplete', data: {}, digest: 'stale' });
+  entries.set('private', { id: 'private', data: { properties: { Published: false } }, rendered: { html: 'Private' } });
+  const fetch = transport({ '/v1/data_sources/books-source/query': { results: [], has_more: false, next_cursor: null } });
+  await createNotionLoader({ auth: 'fixture-token', database_id: 'books-db', fetch }).load(ctx);
+  expect(entries.size).toBe(0);
+});

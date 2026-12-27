@@ -3,8 +3,8 @@
 // Files in public/ bypass Astro's image pipeline, and Notion posts reference
 // them by path, so we keep filenames/formats stable and just shrink them:
 // apply EXIF orientation, cap the long edge, re-encode with mozjpeg, and drop
-// metadata (including GPS). Already-small files are left alone, so this is
-// safe to re-run whenever new photos are added.
+// metadata (including GPS). Small files without EXIF/XMP/IPTC are left alone;
+// files carrying metadata are rewritten even when already small.
 //
 //   node scripts/optimize-images.mjs
 import { readdir, readFile, writeFile, stat } from 'node:fs/promises';

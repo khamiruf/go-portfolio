@@ -174,14 +174,8 @@ function publicImageSize(path: string) {
 }
 
 /**
- * Post-process rendered Notion HTML:
- * - Legacy images live in public/assets and were referenced by absolute URL so
- *   Notion would accept them. Strip the host back to a root-relative path so
- *   they resolve on any domain and are served straight from the build output.
- * - Lazy-load every image after the first (the first is likely above the fold)
- *   and decode off the main thread.
- * - Give local images intrinsic width/height so the page doesn't jump as they
- *   arrive.
+ * Sanitize, localize legacy assets, optimize images, then validate final sources.
+ * Add sizing and decoding attributes; lazy-load images after the first.
  */
 export async function prepareHtml(
   html: string,

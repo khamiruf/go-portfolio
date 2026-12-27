@@ -41,14 +41,10 @@ export async function hrefFor(entry: BookEntry | PostEntry): Promise<string> {
   return `/${section}/${await slugFor(entry)}/`;
 }
 
-// The Notion loader's content-layer cache can leave previously-synced entries
-// in stale positions (it only repositions pages whose last_edited_time
-// changed), so post lists must sort explicitly rather than trust collection
-// order. Undated posts sink to the bottom; same-day posts fall back to title
-// (numeric-aware, descending) so "Part 2" sits above "Part 1".
+// Collection order is not display order. Undated posts come last; numeric
+// titles break same-day ties descending, so "Part 2" precedes "Part 1".
 const titleCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
-/** Sort comparator: newest post first. */
 export function byDateDesc(a: PostEntry, b: PostEntry): number {
   const aTime = dateStart(a.data.properties.Date)?.getTime() ?? -Infinity;
   const bTime = dateStart(b.data.properties.Date)?.getTime() ?? -Infinity;

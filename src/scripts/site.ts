@@ -1,7 +1,5 @@
 // Mark progressive enhancements only after this module has loaded.
 document.documentElement.dataset.siteReady = 'true';
-// Site-wide behaviour. Bundled by Astro into one cached module instead of being
-// inlined into every page.
 
 const root = document.documentElement;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');

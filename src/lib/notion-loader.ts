@@ -23,7 +23,7 @@ export function createNotionFetch(intervalMs = 350): NotionFetch {
   };
 }
 
-/** The upstream renderer logs failures and returns undefined. Never publish it. */
+/** Matching digests can preserve cached entries; validate the stored result. */
 export function checkedLoader(loader: Loader): Loader {
   return {
     ...loader,
@@ -77,7 +77,9 @@ function normalizeElements() {
 }
 
 // Heading fragments live in a content-only namespace, never the app's IDs.
-function headingLinks() {
+const CONTENT_HEADING_PREFIX = 'content-';
+
+function rewriteHeadingLinks() {
   return (tree: RenderNode) => {
     const ids = new Map<string, string>();
     const walk = (node: RenderNode, visit: (node: RenderNode) => void) => {
@@ -86,7 +88,7 @@ function headingLinks() {
     };
     walk(tree, node => {
       const id = node.properties?.id;
-      if (/^h[1-6]$/.test(node.tagName ?? '') && typeof id === 'string' && id.startsWith('content-')) ids.set(id.slice(8), id);
+      if (/^h[1-6]$/.test(node.tagName ?? '') && typeof id === 'string' && id.startsWith(CONTENT_HEADING_PREFIX)) ids.set(id.slice(CONTENT_HEADING_PREFIX.length), id);
     });
     walk(tree, node => {
       const href = node.properties?.href;
@@ -131,7 +133,7 @@ export function createNotionLoader({ database_id, sorts, ...options }: NotionLoa
       if (!('data_sources' in database) || database.data_sources.length !== 1) {
         throw new Error('The portfolio database must contain exactly one Notion data source.');
       }
-      const processor = unified().use(notionRehype, {}).use(normalizeElements).use(rehypeSlug, { prefix: 'content-' }).use(headingLinks).use(rehypeKatex, { output: 'mathml' }).use(rehypeStringify);
+      const processor = unified().use(notionRehype, {}).use(normalizeElements).use(rehypeSlug, { prefix: CONTENT_HEADING_PREFIX }).use(rewriteHeadingLinks).use(rehypeKatex, { output: 'mathml' }).use(rehypeStringify);
       const pages: PageObjectResponse[] = [];
       logger.info('Loading published Notion pages');
       for await (const page of iteratePaginatedAPI(client.dataSources.query, {

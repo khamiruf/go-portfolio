@@ -187,7 +187,7 @@ export async function getSpines(entries: BookEntry[]): Promise<Map<string, Spine
     entries.map(async (entry): Promise<[string, Spine]> => {
       const cover = await getCover(entry);
       let info = fallbackCover(entry.id);
-      if (cover?.bytes) {
+      if (cover) {
         try {
           info = await analyseCover(cover);
         } catch (err) {

@@ -329,3 +329,51 @@ test('native MathML renders without exposing the TeX annotation as prose', async
   await expect(page.locator('math annotation')).toBeHidden();
   expect(await page.locator('math msup').evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(0);
 });
+
+test('shelf centering uses final open spacing across filtering and resize', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/readings/');
+  await expect(page.locator('html')).toHaveAttribute('data-books-ready', 'true');
+  await page.addStyleTag({ content: '#shelf { --book-open-gap: 48px; }' });
+  const books = page.locator('#shelf .shelf-book:visible');
+  const slug = await books.nth(Math.floor(await books.count() / 2)).getAttribute('data-slug');
+  const target = page.locator(`#shelf .shelf-book[data-slug="${slug}"]`);
+  await target.click();
+  const assertCentered = async () => {
+    await expect(target).toHaveClass(/open/);
+    await expect(target).toHaveCSS('margin-left', '48px');
+    await expect.poll(() => target.evaluate(book => {
+      const scroller = book.closest('.shelf')!.querySelector<HTMLElement>('.shelf-scroll')!;
+      const rect = book.getBoundingClientRect();
+      const container = scroller.getBoundingClientRect();
+      const ideal = rect.left - container.left + scroller.scrollLeft + rect.width / 2 - scroller.clientWidth / 2;
+      const clamped = Math.min(Math.max(0, ideal), scroller.scrollWidth - scroller.clientWidth);
+      return Math.abs(scroller.scrollLeft - clamped);
+    })).toBeLessThan(3);
+  };
+  await assertCentered();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await assertCentered();
+  const tags: string[] = JSON.parse((await target.getAttribute('data-tags'))!);
+  const options = await page.locator('#tag-select option').evaluateAll(elements => elements.map(el => (el as HTMLOptionElement).value));
+  const tag = tags.find(tag => options.includes(tag));
+  expect(tag).toBeTruthy();
+  await page.locator('#tag-select').selectOption(tag!);
+  if (!(await target.getAttribute('class'))!.split(' ').includes('open')) await target.click();
+  await assertCentered();
+});
+
+test('no-JavaScript controls stay hidden while navigation and books remain usable', async ({ browser }) => {
+  for (const width of [375, 1440]) {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    await page.goto('/readings/');
+    await expect(page.locator('#theme-toggle')).toBeHidden();
+    await expect(page.locator('.books-controls')).toBeHidden();
+    await expect(page.locator('#primary-nav a').first()).toBeVisible();
+    await expect(page.locator('.book-card').first()).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.book-card').first()).toBeVisible();
+    await context.close();
+  }
+});

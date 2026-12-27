@@ -7,7 +7,7 @@ export const getStaticPaths = (async () => {
   // File names are content hashes, so books sharing a cover share a file.
   const files = new Map<string, Buffer>();
   for (const cover of covers) {
-    if (cover?.bytes) files.set(cover.src.replace('/covers/', ''), cover.bytes);
+    if (cover) files.set(cover.src.replace('/covers/', ''), cover.bytes);
   }
   return [...files].map(([file, bytes]) => ({ params: { file }, props: { bytes } }));
 }) satisfies GetStaticPaths;

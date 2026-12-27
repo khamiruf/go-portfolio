@@ -10,8 +10,6 @@ const QUALITY: Record<string, number> = { low: 25, mid: 50, high: 80, max: 100 }
 
 const service: LocalImageService = {
   ...sharpService,
-  // Codecs stay build-only. The explicit pipeline also supports HEIC inputs
-  // when the portable native binary does not include an HEVC decoder.
   async transform(input, options) {
     const format = options.format ?? 'webp';
     if (format === 'svg') return { data: input, format };

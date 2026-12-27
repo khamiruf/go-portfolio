@@ -57,12 +57,14 @@ function setUp(shelf: HTMLElement) {
     });
   }
 
-  /** Centre the selected cover without animating layout on every frame. */
+  /** Centre the final open geometry, even before its layout has settled. */
   function centre(book: HTMLElement, smooth: boolean) {
     let left = book.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
-    left -= parseFloat(getComputedStyle(book).marginLeft);
-    const width = book.offsetHeight * parseFloat(getComputedStyle(book).getPropertyValue('--ratio'));
-    left += 12 + width / 2 - scroller.clientWidth / 2;
+    const style = getComputedStyle(book);
+    left -= parseFloat(style.marginLeft);
+    const width = book.offsetHeight * parseFloat(style.getPropertyValue('--ratio'));
+    const gap = parseFloat(style.getPropertyValue('--book-open-gap'));
+    left += gap + width / 2 - scroller.clientWidth / 2;
     scroller.scrollTo({
       left,
       behavior: smooth && !reduced.matches ? 'smooth' : 'auto',
