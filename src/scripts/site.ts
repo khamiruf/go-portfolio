@@ -1,3 +1,5 @@
+// Mark progressive enhancements only after this module has loaded.
+document.documentElement.dataset.siteReady = 'true';
 // Site-wide behaviour. Bundled by Astro into one cached module instead of being
 // inlined into every page.
 
@@ -101,11 +103,15 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
     queued = false;
     const y = window.scrollY;
     // Only while scrolling up, so it doesn't sit over what's being read.
-    if (y !== lastY) backBtn?.classList.toggle('visible', y > 400 && y < lastY);
+    if (y !== lastY && backBtn) {
+      const visible = y > 400 && y < lastY;
+      backBtn.classList.toggle('visible', visible);
+      backBtn.inert = !visible;
+    }
     lastY = y;
     if (bar && hasArticle) {
       const max = root.scrollHeight - window.innerHeight;
-      const progress = max > 0 ? Math.min(1, y / max) : 1;
+      const progress = max > 0 ? Math.max(0, Math.min(1, y / max)) : 1;
       bar.style.transform = `scaleX(${progress})`;
     }
   };
@@ -123,5 +129,6 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
 
   backBtn?.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+    document.getElementById('main-content')?.focus({ preventScroll: true });
   });
 }

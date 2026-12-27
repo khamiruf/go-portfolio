@@ -3,9 +3,10 @@
 // redirects through archive.org can be slow, stall, or hit a per-visitor limit.
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { fileToUrl } from 'notion-astro-loader';
+import { fileToUrl } from './notion-schema';
 import sharp from 'sharp';
 import { isbnOf, type BookEntry } from './notion';
+import { allowedRemoteUrl, fetchRemote } from './remote';
 
 export interface Cover {
   src: string;
@@ -37,12 +38,12 @@ export async function get(url: string): Promise<Response> {
   const attempt = () => {
     const left = deadline - Date.now();
     if (left <= 0) throw new Error('time budget spent');
-    return fetch(url, { signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, left)) });
+    return fetchRemote(url, Math.min(TIMEOUT_MS, left));
   };
   // OpenLibrary drops connections now and then; retry those once, but not
   // timeouts, which would only stall again.
   const res = await attempt().catch((err) => {
-    if (err?.name === 'TimeoutError') throw err;
+    if (err?.name !== 'TypeError') throw err;
     return attempt();
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -121,18 +122,16 @@ function sourcesOf(entry: BookEntry): Source[] {
 }
 
 async function resolveCover(entry: BookEntry): Promise<Cover | null> {
-  let remote: Cover | null = null;
-  for (const { url, cacheKey, expires } of sourcesOf(entry)) {
+  for (const { url, cacheKey } of sourcesOf(entry)) {
+    if (!allowedRemoteUrl(url)) continue;
     try {
       return await limited(() => download(url, `${COVER_DIR}/${digest(cacheKey)}.webp`));
     } catch (err) {
       console.warn(`[covers] "${entry.data.properties.Name}": ${err}`);
-      // Unless there is no image there, the visitor's browser may have better luck.
-      const gone = err instanceof Error && /HTTP 40[04]|blank image/.test(err.message);
-      if (!gone && !expires) remote ??= { src: url, width: 2, height: 3 };
+      // Keep the title board rather than hotlinking a slow or signed source.
     }
   }
-  return remote;
+  return null;
 }
 
 const covers = new Map<string, Promise<Cover | null>>();

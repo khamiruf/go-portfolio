@@ -18,6 +18,7 @@ databases (`Books`, `Posts`). Below is the one-time setup.
 
 ```
 cp .env.example .env
+chmod 600 .env
 ```
 
 Set:
@@ -63,7 +64,12 @@ pages) are indexed.
 ## Checks
 
 ```
-npm run check    # astro check (types + templates); needs the .env above
+npm run check       # astro check (types + templates); needs the .env above
+npm test            # offline unit + security regression tests
+npx playwright install chromium  # once, for browser tests
+npm run test:e2e    # run after npm run build; starts preview automatically
+npm run verify:build # recheck output and regenerate CSP headers
+npm run audit:security # fail on high/critical dependency advisories
 ```
 
 ## Images in `public/assets/media`
@@ -76,7 +82,9 @@ npm run optimize:images
 ```
 
 It resizes to 1800px on the long edge, re-encodes with mozjpeg and strips EXIF
-(including GPS), keeping filenames so existing Notion references still work.
+(including GPS), keeping filenames so existing Notion references still work. Small
+JPEGs with metadata are processed too; the size threshold never bypasses privacy
+cleanup. Keep original photographs outside public/ if you need their metadata.
 
 ## Day-to-day
 
@@ -95,7 +103,7 @@ Covers are downloaded at build time (`src/lib/covers.ts`) from OpenLibrary by
 ISBN, or from the Notion page cover, and served from `/covers/`. Spine colours
 come from the cover and thickness from OpenLibrary's page count
 (`src/lib/spine.ts`). Downloads are cached in `node_modules/.astro` (`covers-v1/`
-and `page-counts-v1.json`). To fetch them again, delete those locally, or clear
+and `page-counts-v2.json`). To fetch them again, delete those locally, or clear
 the project's build cache on Cloudflare.
 
 If a page count is missing or wrong, add a **Number** property called `Pages` to the
@@ -104,9 +112,10 @@ If a page count is missing or wrong, add a **Number** property called `Pages` to
 ## Deploy (Cloudflare Pages)
 
 1. Connect the repo in Cloudflare Pages. Framework preset: **Astro**.
-   Build command `npm run build`, output dir `dist`.
+   Build command `npm run build`, output dir `dist`. Use this full command, not
+   bare `astro build`: it also builds search, validates the output and generates CSP headers.
 2. Build env vars: `NOTION_TOKEN`, `NOTION_BOOKS_DB`, `NOTION_POSTS_DB`.
-   (Node is pinned to 22 via `.nvmrc`.)
+   (Node is pinned to 22.23.4 via `.nvmrc`; Astro requires at least that version.)
 3. Push to the connected branch → Cloudflare builds and deploys.
 
 ## Rebuild when Notion changes (event-driven)
@@ -135,8 +144,64 @@ Content edits in Notion don't touch git, so a **Deploy Hook** rebuilds the site.
 Requires Notion **automations** (paid plans). If unavailable, fall back to a cron
 (GitHub Action or CF cron trigger) that `POST`s the Deploy Hook every ~30–60 min.
 
-`npm run build` passes `--force`, so every build re-fetches every page from
-Notion. Without it, Astro reuses its content cache (kept in `node_modules/.astro`,
-which Cloudflare's build cache preserves) for pages whose `last_edited_time`
-hasn't changed, and those pages' Notion images never get downloaded, so their
-`/_astro/*` files are missing from the deploy.
+`npm run build` clears the content cache with `--force`. The read-only adapter
+reads current publication flags and page blocks rather than trusting only
+`last_edited_time`, and refreshes expiring media source URLs. Image and cover
+caches are separate from the content snapshot.
+
+
+## Build safety and images
+
+- The Books and Posts loaders share a request schedule under Notion's rate limit.
+  A failed page render fails the build rather than publishing an empty page.
+- The local read-only Notion adapter uses the current data-source API and reads
+  only explicitly published pages. It leaves image fetching to article rendering,
+  where emitted static WebP files can be registered correctly. HEIC uploads
+  use a build-only WASM decoder when the native Sharp binary lacks HEVC support;
+  HEIC container dimensions are read with Sharp, not a tile-header sniffer.
+- Remote image inputs are restricted in `astro.config.mjs` and `src/lib/remote.ts`.
+  Add a new trusted image host deliberately to both if needed. A build rejects
+  missing local images, inline event handlers, credential-like strings and
+  expiring image URLs.
+- `scripts/verify-build.mjs` hashes the actual inline scripts and writes the
+  production CSP to `dist/_headers`. Cloudflare applies it on deployment; Astro
+  preview does not apply `_headers`. The browser suite tests the CSP explicitly.
+- Keep `.env*` files out of git. Only `.env.example` is tracked. Deploy hooks are
+  credentials too; never paste them into public content or committed scripts.
+- The one-off `add-books-published.mjs` requires `--publish-existing`, and does
+  nothing if the checkbox already exists. It must not republish private drafts.
+- `Published` controls generated pages, not checked-in `public/` files or old
+  deployments. Anything under `public/` remains directly downloadable.
+
+See `docs/REPOSITORY-REVIEW.md` for findings, remaining advisories and validation,
+and `docs/REVIEW-DECISIONS.md` for the design choices and alternatives.
+
+
+## Framework and CMS compatibility
+
+The site now uses patched Astro 7 and Zod 4. The old `notion-astro-loader`
+package was removed because it only supported Astro 4/5. Its replacement is the
+read-only adapter in `src/lib/notion-loader.ts`, with explicit schemas in
+`src/lib/notion-schema.ts`. Database IDs, property names, titles and URL slugs
+have not changed. A database must contain exactly one data source; ambiguous
+sources fail the build instead of publishing the wrong content.
+
+The `@astrojs/astro2tsx` development binding is temporarily pinned to 0.1.5:
+0.1.6 returned undefined conversion exports during verification. Recheck this
+pin when a working replacement is released. Do not remove template checking.
+
+Critical-fix details and current dependency validation are in `docs/CRITICAL-FIXES.md`.
+
+## Review verification
+
+The independent-review results are in `docs/SWARM-REVIEW.md`. Browser checks run
+Chromium and Safari/WebKit (`npx playwright install chromium webkit` on a new
+machine, then `npm run test:e2e` after a build). The suite presents an HTTPS
+origin for the complete production-CSP check; ordinary preview stays local HTTP.
+Generated content heading IDs use a `content-` prefix; matching in-content
+fragment links are rewritten. Existing page route URLs are unchanged. Equations
+use restricted native MathML rather than a second visual HTML math tree.
+
+Long legacy migrations create drafts first and publish after all body chunks
+succeed. If both appending and archival fail, review/remove the remaining draft
+before retrying; the title-based migration does not silently overwrite drafts.

@@ -50,21 +50,14 @@ const total = `${onShelf} on the shelf${want.length > 0 ? ` · ${want.length} to
     <span class="page-heading-meta" id="books-count" role="status">{total}</span>
   </div>
 
-  <script is:inline>
-    // Runs before the books are painted. Without JS the grid is shown.
-    (function() {
-      var v;
-      try { v = localStorage.getItem('books-view'); } catch (e) {}
-      document.documentElement.dataset.booksView = v === 'grid' ? 'grid' : 'shelf';
-    })();
-  </script>
 
-  <div class="books-controls">
+
+  <div class="books-controls" data-books-controls>
     {tags.length > 0 && (
       <div class="tag-filters">
         <label class="tag-filter-label" for="tag-select">filter</label>
         <select id="tag-select" class="tag-select">
-          <option value="all">all</option>
+          <option value="">all</option>
           {tagGroups.map((g) => (
             <optgroup label={g.label}>
               {g.tags.map((tag) => <option value={tag}>{tag} ({counts.get(tag)})</option>)}
@@ -115,73 +108,6 @@ const total = `${onShelf} on the shelf${want.length > 0 ? ` · ${want.length} to
   </section>
 
   <script>
-    const sel = document.getElementById('tag-select') as HTMLSelectElement | null;
-
-    function applyFilter(tag: string) {
-      sel!.value = tag;
-      const all = tag === 'all';
-      document.querySelectorAll<HTMLElement>('.book-card, .shelf-book').forEach((el) => {
-        el.hidden = !all && !(el.dataset.tags ?? '').split(',').includes(tag);
-      });
-      document.querySelectorAll<HTMLElement>('.books-section').forEach((section) => {
-        const left = section.querySelectorAll('.book-card:not([hidden])').length;
-        // An empty to-read shelf has its own message.
-        section.hidden = left === 0 && !(all && section.dataset.section === 'want');
-        section.querySelector('.section-count')!.textContent = String(left);
-      });
-      const count = document.getElementById('books-count')!;
-      const cards = document.querySelectorAll('.book-card:not([hidden])').length;
-      const toRead = document.querySelectorAll('[data-section="want"] .book-card:not([hidden])').length;
-      count.textContent = `${cards - toRead} on the shelf${toRead > 0 ? ` · ${toRead} to read` : ''}`;
-      document.getElementById('tag-clear')!.hidden = all;
-      document.dispatchEvent(new Event('books:filter'));
-    }
-
-    if (sel) {
-      sel.addEventListener('change', () => {
-        applyFilter(sel.value);
-        // Keep the filter in the URL so it can be shared and survives back/forward.
-        const url = new URL(location.href);
-        if (sel.value === 'all') url.searchParams.delete('tag');
-        else url.searchParams.set('tag', sel.value);
-        history.replaceState(null, '', url);
-      });
-
-      document.getElementById('tag-clear')!.addEventListener('click', () => {
-        sel.value = 'all';
-        sel.dispatchEvent(new Event('change'));
-        sel.focus();
-      });
-
-      const initial = new URLSearchParams(location.search).get('tag');
-      if (initial && [...sel.options].some((o) => o.value === initial)) applyFilter(initial);
-      else applyFilter('all');
-    }
-
-    const root = document.documentElement;
-    // Coming back from a book in grid view: bring its card into sight.
-    const from = new URLSearchParams(location.search).get('book');
-    if (from && root.dataset.booksView === 'grid') {
-      document
-        .querySelector(`.book-card[href="/readings/${CSS.escape(from)}/"]`)
-        ?.scrollIntoView({ block: 'center' });
-    }
-
-    const switches = document.querySelectorAll<HTMLButtonElement>('.view-switch button');
-    const markView = () =>
-      switches.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === root.dataset.booksView)));
-    markView();
-    switches.forEach((b) =>
-      b.addEventListener('click', () => {
-        root.dataset.booksView = b.dataset.view;
-        try {
-          localStorage.setItem('books-view', b.dataset.view!);
-        } catch {
-          // Storage blocked — the switch still works for this page.
-        }
-        markView();
-        document.dispatchEvent(new Event('books:view'));
-      }),
-    );
+    import '../../scripts/readings';
   </script>
 </BaseLayout>

@@ -8,12 +8,17 @@ export default defineConfig({
   site: 'https://khamiruf.com',
   integrations: [sitemap()],
   image: {
-    // Images in posts and notes are downloaded and optimized at build time.
-    // This is deliberately broad: Notion serves files from several hosts, and
-    // any host missing here would be hotlinked instead — Notion's S3 URLs expire
-    // after an hour. With static output there is no runtime image endpoint, so the
-    // breadth has no request-forgery exposure.
-    remotePatterns: [{ protocol: 'https' }],
-    service: { entrypoint: './src/lib/image-service.ts' },
+    // Explicit source hosts: static builds still run with deployment credentials.
+    remotePatterns: [
+      { protocol: 'https', hostname: 'covers.openlibrary.org' },
+      { protocol: 'https', hostname: 'openlibrary.org' },
+      { protocol: 'https', hostname: 'prod-files-secure.s3.us-west-2.amazonaws.com' },
+      { protocol: 'https', hostname: 's3.us-west-2.amazonaws.com', pathname: '/secure.notion-static.com/**' },
+      { protocol: 'https', hostname: 'file.notion.so' },
+      { protocol: 'https', hostname: 'www.notion.so' },
+      { protocol: 'https', hostname: 'khamiruf.com' },
+      { protocol: 'https', hostname: 'khamiruf.pages.dev' },
+    ],
+    service: { entrypoint: new URL('./src/lib/image-service.ts', import.meta.url).pathname },
   },
 });

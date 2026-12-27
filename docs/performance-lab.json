@@ -1,0 +1,33 @@
+{
+  "measuredAt": "2026-12-27T13:42:57.449Z",
+  "method": "Single local Chromium run per route; 375×812; fresh cache; 80ms latency; 1.6Mbps down; 4× CPU slowdown; reduced motion. Preview transport differs from Cloudflare. Not field measurements or a before/after latency comparison.",
+  "results": [
+    {
+      "path": "/",
+      "fcpMs": 412,
+      "lcpMs": 412,
+      "cls": 0.0176,
+      "requests": 10,
+      "transferredKB": 289,
+      "thirdPartyRequests": 0
+    },
+    {
+      "path": "/readings/",
+      "fcpMs": 724,
+      "lcpMs": 1316,
+      "cls": 0.0018,
+      "requests": 14,
+      "transferredKB": 356,
+      "thirdPartyRequests": 0
+    },
+    {
+      "path": "/travel/tbilisi-then-mestia-hike/",
+      "fcpMs": 424,
+      "lcpMs": 424,
+      "cls": 0.0026,
+      "requests": 7,
+      "transferredKB": 354,
+      "thirdPartyRequests": 0
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 ---
+import { optimizePostImage } from '../lib/post-images';
 import { dateStart, isoDate, prepareHtml, readingStats, type PostEntry } from '../lib/notion';
 
 export interface Props {
@@ -7,14 +8,14 @@ export interface Props {
 
 const { entry } = Astro.props;
 const p = entry.data.properties;
-const html = await prepareHtml(entry.rendered?.html ?? '');
+const html = await prepareHtml(entry.rendered?.html ?? '', optimizePostImage);
 const date = isoDate(dateStart(p.Date));
 const { words, minutes } = readingStats(html);
 ---
 
 <article data-pagefind-body data-pagefind-meta={`section:${p.Section ?? ''}`}>
   <div class="article-header">
-    <h1 data-pagefind-ignore>{p.Name}</h1>
+    <h1 data-pagefind-meta="title" data-pagefind-weight="5">{p.Name}</h1>
     <p class="meta" data-pagefind-ignore data-pagefind-meta={p.Tags?.length ? `tags:${p.Tags.join(' ')}` : undefined}>
       {date && <time datetime={date} data-pagefind-meta="date">{date}</time>}
       {words > 0 && <><span>{words} words</span><span>{minutes} min read</span></>}

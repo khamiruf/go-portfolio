@@ -15,7 +15,7 @@ const p = entry.data.properties;
 const cover = await getCover(entry);
 const Card = hasPage(entry) ? 'a' : 'div';
 const href = hasPage(entry) ? await hrefFor(entry) : undefined;
-const tags = (p.Tags ?? []).join(',');
+const tags = JSON.stringify(p.Tags ?? []);
 const read = dateStart(p['Date Read']);
 const note = noteInfo(entry);
 ---
@@ -28,7 +28,7 @@ const note = noteInfo(entry);
     <p class="book-title">{p.Name}</p>
     <p class="book-author">{p.Author}</p>
     {p.Translator && <p class="book-translator">trans. {p.Translator}</p>}
-    {variant === 'progress' && p.Progress ? (
+    {variant === 'progress' && p.Progress != null ? (
       <>
         <div class="progress-bar" role="progressbar" aria-label={`${p.Name} progress`}
              aria-valuenow={p.Progress} aria-valuemin="0" aria-valuemax="100">

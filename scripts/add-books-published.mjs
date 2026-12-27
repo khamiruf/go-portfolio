@@ -18,6 +18,16 @@ const db = await notion.databases.retrieve({ database_id: NOTION_BOOKS_DB });
 const dsId = db.data_sources?.[0]?.id;
 if (!dsId) throw new Error('No data source for Books database');
 
+const dataSource = await notion.dataSources.retrieve({ data_source_id: dsId });
+if (dataSource.properties.Published) {
+  console.log('Published already exists. Existing publication choices were left unchanged.');
+  process.exit(0);
+}
+if (!process.argv.includes('--publish-existing')) {
+  console.error('This one-off script publishes every existing book. Re-run with --publish-existing only after reviewing the database for private drafts.');
+  process.exit(1);
+}
+
 await notion.dataSources.update({
   data_source_id: dsId,
   properties: { Published: { checkbox: {} } },

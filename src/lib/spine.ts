@@ -25,7 +25,7 @@ export interface Spine extends CoverInfo {
   style: number;
 }
 
-const CACHE_FILE = `${CACHE_DIR}/page-counts-v1.json`;
+const CACHE_FILE = `${CACHE_DIR}/page-counts-v2.json`;
 
 // Pure black: one of pure black/white always reaches 4.5:1 on any colour.
 const BLACK: RGB = [0, 0, 0];
@@ -157,12 +157,14 @@ async function readCache(): Promise<PageCounts> {
 
 async function fetchPageCounts(isbns: string[]): Promise<PageCounts> {
   if (isbns.length === 0) return {};
+  isbns = [...new Set(isbns)];
   const keys = isbns.map((i) => `ISBN:${i}`).join(',');
   const res = await get(`https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=${keys}`);
   const data = (await res.json()) as Record<string, { number_of_pages?: number }>;
-  const counts: PageCounts = {};
+  // Cache misses too; absent metadata should not cost another request next build.
+  const counts: PageCounts = Object.fromEntries(isbns.map((isbn) => [isbn, 0]));
   for (const [key, book] of Object.entries(data)) {
-    if (book.number_of_pages) counts[key.replace('ISBN:', '')] = book.number_of_pages;
+    if (Number.isFinite(book.number_of_pages) && book.number_of_pages! > 0) counts[key.replace('ISBN:', '')] = book.number_of_pages!;
   }
   return counts;
 }
@@ -172,7 +174,7 @@ export async function getSpines(entries: BookEntry[]): Promise<Map<string, Spine
   const unknown = entries
     .filter((e) => !e.data.properties.Pages)
     .map(isbnOf)
-    .filter((i): i is string => !!i && !counts[i]);
+    .filter((i): i is string => !!i && !Object.hasOwn(counts, i));
   try {
     Object.assign(counts, await fetchPageCounts(unknown));
     await mkdir(CACHE_DIR, { recursive: true });

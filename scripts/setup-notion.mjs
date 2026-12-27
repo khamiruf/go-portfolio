@@ -26,6 +26,11 @@ function toId(input) {
   return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
 }
 
+if (process.env.NOTION_BOOKS_DB || process.env.NOTION_POSTS_DB) {
+  console.error('Database IDs are already configured. Refusing to create duplicate databases.');
+  process.exit(1);
+}
+
 const notion = new Client({ auth: NOTION_TOKEN });
 const parent = { type: 'page_id', page_id: toId(NOTION_PARENT_PAGE) };
 
@@ -48,6 +53,7 @@ const booksProps = {
   Rating: { number: {} },
   'Date Read': { date: {} },
   Tags: { multi_select: { options: [] } },
+  Published: { checkbox: {} },
 };
 
 const postsProps = {
@@ -83,4 +89,5 @@ fs.appendFileSync(
   '.env',
   `\n# Created by setup-notion.mjs\nNOTION_BOOKS_DB=${booksId}\nNOTION_POSTS_DB=${postsId}\n`,
 );
+fs.chmodSync('.env', 0o600);
 console.log('\nWrote NOTION_BOOKS_DB and NOTION_POSTS_DB to .env');

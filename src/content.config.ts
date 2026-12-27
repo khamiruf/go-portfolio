@@ -1,6 +1,6 @@
-import { defineCollection, z } from 'astro:content';
-import { notionLoader, notionPageSchema } from 'notion-astro-loader';
-import { transformedPropertySchema as t } from 'notion-astro-loader/schemas';
+import { defineCollection } from 'astro:content';
+import { createNotionLoader, createNotionFetch } from './lib/notion-loader';
+import { bookSchema, postSchema } from './lib/notion-schema';
 
 const NOTION_TOKEN = import.meta.env.NOTION_TOKEN;
 
@@ -17,55 +17,26 @@ if (missing.length > 0) {
   throw new Error(`Missing ${missing.join(', ')}. Copy .env.example to .env (see SETUP.md).`);
 }
 
-/**
- * One Notion page per book; the page body is the reading note.
- */
+const notionFetch = createNotionFetch();
+
 const books = defineCollection({
-  loader: notionLoader({
+  loader: createNotionLoader({
     auth: NOTION_TOKEN,
+    fetch: notionFetch,
     database_id: import.meta.env.NOTION_BOOKS_DB,
-    // Newest reads first; unread ones (no date) sink to the bottom.
     sorts: [{ property: 'Date Read', direction: 'descending' }],
-    filter: { property: 'Published', checkbox: { equals: true } },
   }),
-  schema: notionPageSchema({
-    properties: z.object({
-      Name: t.title,
-      Author: t.rich_text,
-      Translator: t.rich_text,
-      ISBN: t.rich_text,
-      Progress: t.number.nullable(),
-      // Optional: overrides OpenLibrary's page count for the spine width.
-      Pages: t.number.optional(),
-      Status: t.select,
-      Rating: t.number.nullable(),
-      'Date Read': t.date.nullable(),
-      Tags: t.multi_select,
-      Published: t.checkbox,
-    }),
-  }),
+  schema: bookSchema,
 });
 
-/**
- * Posts collection — learnings, projects, travel share one database, split by
- * the `Section` select. Page body = the post content.
- */
 const posts = defineCollection({
-  loader: notionLoader({
+  loader: createNotionLoader({
     auth: NOTION_TOKEN,
+    fetch: notionFetch,
     database_id: import.meta.env.NOTION_POSTS_DB,
     sorts: [{ property: 'Date', direction: 'descending' }],
-    filter: { property: 'Published', checkbox: { equals: true } },
   }),
-  schema: notionPageSchema({
-    properties: z.object({
-      Name: t.title,
-      Date: t.date.nullable(),
-      Section: t.select,
-      Tags: t.multi_select,
-      Published: t.checkbox,
-    }),
-  }),
+  schema: postSchema,
 });
 
 export const collections = { books, posts };

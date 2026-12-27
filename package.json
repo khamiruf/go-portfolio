@@ -5,36 +5,60 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build --force && pagefind --site dist",
+    "build": "astro build --force && pagefind --site dist && node --env-file-if-exists=.env scripts/verify-build.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "setup:notion": "node --env-file=.env scripts/setup-notion.mjs",
     "migrate": "node --env-file=.env scripts/migrate.mjs",
     "optimize:images": "node scripts/optimize-images.mjs",
-    "check": "astro check"
+    "check": "astro check",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "verify:build": "node --env-file-if-exists=.env scripts/verify-build.mjs",
+    "measure:performance": "node scripts/measure-performance.mjs",
+    "audit:security": "npm audit --audit-level=high"
   },
   "dependencies": {
-    "@astrojs/rss": "^4.0.19",
-    "@astrojs/sitemap": "^3.7.4",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource/eb-garamond": "^5.3.1",
     "@fontsource/oswald": "^5.3.1",
     "@fontsource/space-mono": "^5.3.0",
-    "astro": "^5.18.0",
-    "notion-astro-loader": "^0.4.0",
+    "@notionhq/client": "^5.23.2",
+    "astro": "^7.5.3",
+    "heic-decode": "^2.1.0",
+    "notion-rehype-k": "^1.1.6",
     "pagefind": "^1.5.2",
-    "sharp": "^0.33.5"
+    "rehype-katex": "^7.0.1",
+    "rehype-slug": "^6.0.0",
+    "rehype-stringify": "^10.0.1",
+    "sanitize-html": "^2.19.0",
+    "sharp": "^0.35.6",
+    "unified": "^11.0.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
-    "@notionhq/client": "^5.23.0",
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tryfabric/martian": "^1.2.4",
+    "@types/sanitize-html": "^2.16.2",
     "gray-matter": "^4.0.3",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "overrides": {
-    "notion-astro-loader": {
-      "unified": "^11.0.5"
-    }
+    "sharp": "$sharp",
+    "parse5": "^8.1.1",
+    "katex": "^0.18.2",
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2",
+    "esbuild": "^0.28.1",
+    "@astrojs/astro2tsx": "0.1.5"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }

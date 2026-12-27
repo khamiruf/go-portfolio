@@ -31,16 +31,19 @@ for await (const file of walk(ROOT)) {
   if (!['.jpg', '.jpeg'].includes(ext)) continue;
   const { size } = await stat(file);
   before += size;
-  if (size < SKIP_UNDER) {
+  const input = await readFile(file);
+  const metadata = await sharp(input).metadata();
+  const hasMetadata = !!(metadata.exif || metadata.xmp || metadata.iptc);
+  if (size < SKIP_UNDER && !hasMetadata) {
     after += size;
     continue;
   }
-  const out = await sharp(await readFile(file))
+  const out = await sharp(input)
     .rotate()
     .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: 'inside', withoutEnlargement: true })
     .jpeg({ quality: QUALITY, mozjpeg: true, progressive: true })
     .toBuffer();
-  if (out.length < size) {
+  if (out.length < size || hasMetadata) {
     await writeFile(file, out);
     after += out.length;
     console.log(`${file}: ${(size / 1e6).toFixed(1)}MB -> ${(out.length / 1e3).toFixed(0)}KB`);

@@ -1,4 +1,5 @@
 ---
+import { optimizePostImage } from '../../lib/post-images';
 import type { GetStaticPaths } from 'astro';
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -24,7 +25,7 @@ const p = entry.data.properties;
 const cover = await getCover(entry);
 const slug = await slugFor(entry);
 const tags = p.Tags ?? [];
-const noteHtml = await prepareHtml(entry.rendered?.html?.trim() ?? '');
+const noteHtml = await prepareHtml(entry.rendered?.html?.trim() ?? '', optimizePostImage);
 const hasNote = noteHtml.length > 0;
 const { words, minutes } = readingStats(noteHtml);
 const dateRead = dateStart(p['Date Read']);
@@ -44,7 +45,7 @@ const description = hasNote
 
 <BaseLayout title={p.Name} description={description} section="readings" type="article">
   <article class="book-page" data-pagefind-body data-pagefind-meta="section:readings">
-    <a href={back} class="book-back" data-back={tags.join(',')} data-reveal data-pagefind-ignore>← Readings</a>
+    <a href={back} class="book-back" data-back={JSON.stringify(tags)} data-reveal data-pagefind-ignore>← Readings</a>
 
     <div class="book-page-header" data-reveal>
       <div class="book-page-cover-col" data-pagefind-ignore>
@@ -54,8 +55,8 @@ const description = hasNote
       </div>
       <div class="book-page-meta">
         {p.Rating ? <p class="book-page-rating" data-pagefind-ignore><Rating value={p.Rating} /></p> : null}
-        <h1 class="book-page-title" data-pagefind-ignore>{p.Name}</h1>
-        <p class="book-page-author" data-pagefind-meta="author" data-pagefind-ignore>{p.Author}</p>
+        <h1 class="book-page-title" data-pagefind-meta="title" data-pagefind-weight="5">{p.Name}</h1>
+        <p class="book-page-author" data-pagefind-meta="author" data-pagefind-weight="2">{p.Author}</p>
         {p.Translator && <p class="book-page-translator" data-pagefind-ignore>trans. <span data-pagefind-meta="translator">{p.Translator}</span></p>}
         <div class="book-page-stats" data-pagefind-ignore>
           {dateRead && (
@@ -64,7 +65,7 @@ const description = hasNote
               <time datetime={isoDate(dateRead)} data-pagefind-meta={`date:${isoDate(dateRead)}`}>{longDate(dateRead)}</time>
             </span>
           )}
-          {!finished && p.Progress ? <span>{p.Progress}% through</span> : null}
+          {!finished && p.Progress != null ? <span>{p.Progress}% through</span> : null}
         </div>
         {p.Tags && p.Tags.length > 0 && (
           <div class="book-page-tags" data-pagefind-ignore data-pagefind-meta={`tags:${p.Tags.join(' ')}`}>
@@ -99,7 +100,7 @@ const description = hasNote
           </div>
         </>
       )}
-      <p class="more-link"><a href={back} data-back={tags.join(',')}>← Back to the shelf</a></p>
+      <p class="more-link"><a href={back} data-back={JSON.stringify(tags)}>← Back to the shelf</a></p>
     </nav>
   </article>
 
@@ -108,7 +109,7 @@ const description = hasNote
     const from = document.referrer ? new URL(document.referrer) : null;
     const tag = from?.origin === location.origin && from.pathname === '/readings/' && from.searchParams.get('tag');
     document.querySelectorAll<HTMLAnchorElement>('a[data-back]').forEach((a) => {
-      if (tag && a.dataset.back!.split(',').includes(tag)) a.search += `&tag=${encodeURIComponent(tag)}`;
+      if (tag && JSON.parse(a.dataset.back ?? '[]').includes(tag)) a.search += `&tag=${encodeURIComponent(tag)}`;
     });
   </script>
 </BaseLayout>

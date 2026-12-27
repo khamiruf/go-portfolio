@@ -50,6 +50,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #15140F;
   --bg-raised: #1C1B15;
   --fg: #F2F0E8;
@@ -113,6 +114,7 @@ html[data-section="home"] { --section-accent: var(--pink); }
 }
 
 html {
+  color-scheme: light;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -902,7 +904,7 @@ article:not(.book-page) {
 
 .prose blockquote {
   background: var(--bg-raised);
-  border-left: 2px solid var(--section-accent);
+  border: 1px solid var(--border);
   margin: var(--space-xl) 0;
   padding: var(--space-md) var(--space-lg);
   color: var(--fg-muted);
@@ -1067,7 +1069,7 @@ article:not(.book-page) {
 
 .book-page-review-text blockquote {
   background: var(--bg-raised);
-  border-left: 2px solid var(--section-accent);
+  border: 1px solid var(--border);
   margin: var(--space-xl) 0;
   padding: var(--space-md) var(--space-lg);
   color: var(--fg-muted);
@@ -1359,7 +1361,7 @@ article:not(.book-page) {
 }
 
 /* The switch needs JS, which sets data-books-view. */
-html:not([data-books-view]) .view-switch {
+html:not([data-books-ready]) .view-switch {
   display: none;
 }
 
@@ -1542,10 +1544,8 @@ html:not([data-books-view]) .view-switch {
   border-color: var(--fg);
 }
 
-/* The native clear button is browser-blue and clashes with the site. */
-.search-input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-}
+/* Keep the native search clear affordance. */
+
 
 .search-status {
   min-height: 1.5em;
@@ -1715,3 +1715,53 @@ html:not([data-books-view]) .view-switch {
   color: var(--fg);
   font-weight: 600;
 }
+
+/* Resilience and interaction refinements. */
+.site-name,
+#primary-nav .nav-inner a,
+.footer-nav a,
+.book-back { min-height: 44px; align-content: center; }
+.search-link, .theme-toggle, .hamburger, .back-to-top { width: 44px; height: 44px; }
+.view-switch button, .tag-select, .tag-clear { min-height: 44px; }
+.search-retry {
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  background: var(--bg-raised);
+  color: var(--fg);
+  cursor: pointer;
+}
+.search-retry:hover { border-color: var(--fg); }
+.post-meta, .book-page-meta { min-width: 0; overflow-wrap: anywhere; }
+.page-heading-meta { white-space: normal; }
+.book-page-tags { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+a.tag { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+a.tag:hover { border-color: var(--fg); color: var(--fg); }
+.review-header { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .book-page-header { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); }
+  .book-page-cover-col { max-width: 120px; }
+  .page-heading-compact { flex-wrap: wrap; }
+  html:not([data-site-ready]) .hamburger,
+  html:not([data-site-ready]) .theme-toggle { display: none; }
+  html:not([data-site-ready]) #primary-nav { grid-template-rows: 1fr; }
+}
+html:not([data-books-ready]) [data-books-controls] { display: none; }
+@media print {
+  html { color-scheme: light; }
+  html[data-theme] {
+    --bg: #F7F6F1;
+    --bg-raised: #F0EFE9;
+    --fg: #111111;
+    --fg-muted: #696964;
+    --border: #D8D6CF;
+  }
+  body { background: transparent; color: var(--fg); }
+  html[data-books-view] .books-section:not([hidden]) { display: block !important; }
+  html[data-books-view] [data-section='want'] .book-grid { display: grid !important; }
+}
+
+html:not([data-site-ready]) .theme-toggle { display: none; }

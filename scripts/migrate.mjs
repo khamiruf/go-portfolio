@@ -22,10 +22,17 @@ if (!NOTION_TOKEN || !NOTION_BOOKS_DB || !NOTION_POSTS_DB) {
   process.exit(1);
 }
 
+if (!fs.existsSync('content')) {
+  console.error('No legacy content/ directory found. This one-off migration is not needed for Notion-authored content.');
+  process.exit(1);
+}
+
 const notion = new Client({ auth: NOTION_TOKEN });
 
 const richText = (s) => (s ? [{ type: 'text', text: { content: String(s) } }] : []);
 const multi = (tags) => (tags ?? []).map((name) => ({ name: String(name) }));
+// gray-matter parses unquoted YAML dates as Date objects. Preserve ISO timestamps.
+const notionDate = (value) => value instanceof Date ? value.toISOString() : String(value);
 
 /**
  * Rewrite site-relative image URLs in markdown to absolute before conversion.
@@ -64,8 +71,9 @@ async function existingTitles(dsId) {
   do {
     const res = await notion.dataSources.query({ data_source_id: dsId, start_cursor: cursor });
     for (const page of res.results) {
-      const t = page.properties?.Name?.title?.[0]?.plain_text;
-      if (t) titles.add(t);
+      const t = page.properties?.Name?.title?.map((part) => part.plain_text).join('');
+      const section = page.properties?.Section?.select?.name;
+      if (t) titles.add(section ? `${section}/${t}` : t);
     }
     cursor = res.has_more ? res.next_cursor : undefined;
   } while (cursor);
@@ -77,12 +85,21 @@ async function createPage({ dsId, properties, cover, blocks }) {
   const rest = blocks.slice(100);
   const page = await notion.pages.create({
     parent: { type: 'data_source_id', data_source_id: dsId },
-    properties,
+    properties: { ...properties, Published: { checkbox: false } },
     ...(cover ? { cover } : {}),
     children: first,
   });
-  for (let i = 0; i < rest.length; i += 100) {
-    await notion.blocks.children.append({ block_id: page.id, children: rest.slice(i, i + 100) });
+  try {
+    for (let i = 0; i < rest.length; i += 100) {
+      await notion.blocks.children.append({ block_id: page.id, children: rest.slice(i, i + 100) });
+    }
+    await notion.pages.update({ page_id: page.id, properties: { Published: properties.Published } });
+  } catch (error) {
+    // Do not let an incomplete title cause the next migration to skip its body.
+    await notion.pages.update({ page_id: page.id, archived: true }).catch(() => {
+      console.error('Could not archive the incomplete migration. It remains a draft; review it before retrying.');
+    });
+    throw error;
   }
   return page;
 }
@@ -113,7 +130,7 @@ async function migrateBooks() {
     };
     if (data.progress != null) properties.Progress = { number: Number(data.progress) };
     if (data.rating != null) properties.Rating = { number: Number(data.rating) };
-    if (data.date_read) properties['Date Read'] = { date: { start: String(data.date_read) } };
+    if (data.date_read) properties['Date Read'] = { date: { start: notionDate(data.date_read) } };
 
     // Local cover with no ISBN → store as the page cover (absolute URL).
     let cover;
@@ -123,6 +140,7 @@ async function migrateBooks() {
 
     const blocks = data.note ? toBlocks(String(data.note)) : [];
     await createPage({ dsId, properties, cover, blocks });
+    seen.add(title);
     created++;
     console.log(`book  + ${title}`);
   }
@@ -138,7 +156,7 @@ async function migratePosts() {
     for (const file of mdFiles(path.join('content', section))) {
       const { data, content } = matter(fs.readFileSync(file, 'utf8'));
       const title = data.title || path.basename(file, '.md');
-      if (seen.has(title)) { skipped++; continue; }
+      if (seen.has(`${section}/${title}`)) { skipped++; continue; }
 
       const properties = {
         Name: { title: richText(title) },
@@ -146,10 +164,11 @@ async function migratePosts() {
         Tags: { multi_select: multi(data.tags) },
         Published: { checkbox: true },
       };
-      if (data.date) properties.Date = { date: { start: String(data.date) } };
+      if (data.date) properties.Date = { date: { start: notionDate(data.date) } };
 
       const blocks = toBlocks(content);
       await createPage({ dsId, properties, blocks });
+      seen.add(`${section}/${title}`);
       created++;
       console.log(`${section} + ${title}`);
     }

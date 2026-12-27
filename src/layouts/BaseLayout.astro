@@ -1,10 +1,9 @@
 ---
-import '@fontsource-variable/inter/wght.css';
-import '@fontsource-variable/inter/wght-italic.css';
-import '@fontsource/space-mono/400.css';
-import '@fontsource/space-mono/400-italic.css';
-import '@fontsource/space-mono/700.css';
-import '@fontsource/space-mono/700-italic.css';
+import '../styles/fonts.css';
+import '@fontsource/space-mono/latin-400.css';
+import '@fontsource/space-mono/latin-400-italic.css';
+import '@fontsource/space-mono/latin-700.css';
+import '@fontsource/space-mono/latin-700-italic.css';
 import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import '../styles/global.css';
 import { SECTIONS } from '../lib/notion';
@@ -41,6 +40,7 @@ const year = new Date().getFullYear();
   <meta property="og:title" content={title ?? 'khamiruf'} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonical} />
+  <meta name="color-scheme" content="light dark" />
   <meta name="twitter:card" content="summary" />
   <meta name="theme-color" content="#F7F6F1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -95,7 +95,7 @@ const year = new Date().getFullYear();
       </button>
     </div>
   </header>
-  <main id="main-content">
+  <main id="main-content" tabindex="-1">
     <slot />
   </main>
   <footer class="site-footer">
@@ -108,7 +108,7 @@ const year = new Date().getFullYear();
     </div>
     <span class="footer-mark" aria-hidden="true">‹ EOF ›</span>
   </footer>
-  <button class="back-to-top" id="back-to-top" type="button" aria-label="Back to top">↑</button>
+  <button class="back-to-top" id="back-to-top" type="button" inert aria-label="Back to top">↑</button>
 
   <script>
     import '../scripts/site';
